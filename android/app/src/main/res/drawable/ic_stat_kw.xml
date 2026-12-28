@@ -1,0 +1,5 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
+    <!-- Vyora V -->
+    <path android:fillColor="#FFFFFFFF" android:pathData="M2.5,4H7.2L12,13.2L16.8,4H21.5L13.7,20H10.3Z"/>
+</vector>
