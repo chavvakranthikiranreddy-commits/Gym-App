@@ -1,0 +1,57 @@
+name: Build RepRise APK
+
+on:
+  push:
+    branches: [main, master]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Add exercise photo library (offline exercise photos)
+        run: |
+          python3 -m pip install --quiet --break-system-packages pillow || sudo apt-get install -y python3-pil
+          python3 scripts/fetch_exercise_photos.py
+
+      - name: Install packages
+        run: npm install
+
+      - name: Copy app into Android project
+        run: npx cap sync android
+
+      - name: Build APK
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleRelease --no-daemon
+          cp app/build/outputs/apk/release/app-release.apk ../RepRise.apk
+
+      - name: Keep APK as build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: RepRise-APK
+          path: RepRise.apk
+
+      - name: Publish APK to Releases (easy phone download)
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: build-${{ github.run_number }}
+          name: RepRise build ${{ github.run_number }}
+          body: Download RepRise.apk below on your phone and open it to install or update RepRise.
+          files: RepRise.apk
+          make_latest: true
