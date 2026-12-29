@@ -155,6 +155,21 @@ try {
     ok(r.dur != null && r.elapsed != null && r.dur <= r.elapsed, 'active time and total time are both saved', `${r.dur}s active · ${r.elapsed}s total`);
     await ctx.close();
   }
+
+  // 7. Each workout gets its own cool-down and warm-up
+  {
+    const { ctx, page } = await app();
+    const r = await page.evaluate(() => {
+      const phase = (w, p) => Coach.buildSteps(w).filter(s => s.phase === p).map(s => s.name).join(', ');
+      const a = Coach.byId('hx-a'), b = Coach.byId('hx-b');
+      return { coolA: phase(a, 'Cool-down'), coolB: phase(b, 'Cool-down'), warmA: phase(a, 'Warm-up'), again: phase(a, 'Cool-down') };
+    });
+    ok(r.coolA && r.coolB && r.coolA !== r.coolB, 'lower and upper days get different cool-downs', `A: ${r.coolA} | B: ${r.coolB}`);
+    ok(/Stretch|Pose/.test(r.coolB) && /Chest|Back|Biceps|Tricep/.test(r.coolB), 'upper day stretches the upper body');
+    ok(/Squat$/.test(r.warmA), 'warm-up ends by rehearsing the first lift', r.warmA);
+    ok(r.again === r.coolA, 'the same workout keeps the same cool-down');
+    await ctx.close();
+  }
 } finally {
   await browser.close(); server.close();
 }

@@ -86,20 +86,67 @@ const Coach = (() => {
   const repMs = name => { const m = Moves.get(name); return Moves.tempo(name) * speed() / (m.per || 1); };
   const allItems = w => w.blocks.flatMap(b => b.items);
   const uniqNames = w => [...new Set(allItems(w).map(i => i.name))];
-  function warmList(w) {
-    const mus = new Set(allItems(w).flatMap(i => Moves.get(i.name).muscles));
-    const legs = ['quads', 'hams', 'glutes', 'calves'].some(x => mus.has(x)), upper = ['chest', 'back', 'shoulders', 'biceps', 'triceps'].some(x => mus.has(x));
-    return ['Jumping Jacks', upper ? 'Arm Circles' : 'Inchworm', legs ? 'Leg Swings' : 'Inchworm', legs ? 'Bodyweight Squat' : 'Push-ups'].filter((v, i, a) => a.indexOf(v) === i);
+  /* Warm-up and cool-down are built from the workout itself.
+     Each muscle gets a load: sets × (1 for the main muscle, 0.5 for helpers). Runs add calves, hamstrings, quads and hip flexors.
+     The cool-down stretches the 5 most-worked muscles; the warm-up raises the pulse, then rehearses the first big move.
+     Choices are fixed per workout (same preview and session) but differ between workouts. */
+  const RUNRX = /run|stride|jog|sprint/i;
+  function load(w) {
+    const L = {};
+    const add = (m, v) => { L[m] = (L[m] || 0) + v; };
+    w.blocks.forEach(b => b.items.forEach(it => {
+      const sets = b.rounds || 1;
+      if (RUNRX.test(it.name || '')) { ['calves', 'hams', 'quads', 'hipflex'].forEach((m, k) => add(m, sets * (k ? 1 : 1.5) * Math.max(1, (it.time || 600) / 600))); return; }
+      const mus = (Moves.get(it.name).muscles || []).filter(m => m !== 'full');
+      mus.forEach((m, k) => add(m, sets * (k ? 0.5 : 1)));
+    }));
+    return Object.entries(L).sort((a, b) => b[1] - a[1]).map(x => x[0]);
   }
+  const seed = w => { let h = 0; for (const c of String(w.id || w.name || '')) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h; };
+  const pick = (list, h, used) => { const ok = list.filter(n => Moves.isKnown(n) && !used.has(n)); if (!ok.length) return null; const has3 = ok.filter(n => Moves.has3d && Moves.has3d(n)); const pool = has3.length && h % 3 ? has3 : ok; return pool[h % pool.length]; };
+  const STRETCH = {
+    quads: ['Quad Stretch', 'Hip Flexor Stretch', 'Standing Elevated Quad Stretch', 'On-Your-Back Quad Stretch'],
+    hipflex: ['Hip Flexor Stretch', 'Intermediate Hip Flexor and Quad Stretch', "World's Greatest Stretch"],
+    hams: ['Hamstring Stretch', "Runner's Stretch", 'Seated Floor Hamstring Stretch', 'Leg-Up Hamstring Stretch'],
+    glutes: ['IT Band and Glute Stretch', "World's Greatest Stretch", "Dancer's Stretch"],
+    calves: ['Standing Gastrocnemius Calf Stretch', 'Calf Stretch Hands Against Wall', 'Standing Soleus And Achilles Stretch'],
+    lowback: ["Child's Pose", 'Cat Stretch', 'Chair Lower Back Stretch'],
+    back: ['Upper Back Stretch', 'Middle Back Stretch', "Child's Pose"],
+    chest: ['Chest Opener', 'Chest And Front Of Shoulder Stretch', 'Behind Head Chest Stretch'],
+    shoulders: ['Shoulder Stretch', 'Round The World Shoulder Stretch', 'Chest Opener'],
+    triceps: ['Triceps Stretch', 'Tricep Side Stretch'],
+    biceps: ['Standing Biceps Stretch'],
+    core: ['Cobra Stretch', 'Standing Lateral Stretch', 'Side Bend Stretch'],
+    forearms: ['Kneeling Forearm Stretch'],
+  };
   function coolList(w) {
-    const mus = new Set(allItems(w).flatMap(i => Moves.get(i.name).muscles));
-    const legs = ['quads', 'hams', 'glutes'].some(x => mus.has(x)), upper = ['chest', 'back', 'shoulders'].some(x => mus.has(x));
-    return [legs ? 'Quad Stretch' : 'Side Bend Stretch', 'Hamstring Stretch', upper ? 'Chest Opener' : 'Hip Flexor Stretch', "Child's Pose"];
+    const h = seed(w), used = new Set(), out = [];
+    for (const m of load(w)) { if (out.length >= 5) break; const n = pick(STRETCH[m] || [], h + out.length, used); if (n) { out.push(n); used.add(n); } }
+    for (const n of ["Child's Pose", 'Hamstring Stretch', 'Chest Opener', 'Quad Stretch']) { if (out.length >= 4) break; if (!used.has(n) && Moves.isKnown(n)) { out.push(n); used.add(n); } }
+    return out;
+  }
+  function warmList(w) {
+    const h = seed(w), order = load(w), top = new Set(order.slice(0, 4)), used = new Set();
+    const run = w.blocks.some(b => b.items.some(i => RUNRX.test(i.name || '')));
+    const legs = ['quads', 'hams', 'glutes', 'calves', 'hipflex'].some(m => top.has(m)), push = ['chest', 'triceps'].some(m => top.has(m)), pull = ['back', 'biceps'].some(m => top.has(m)), hinge = ['hams', 'lowback'].some(m => top.has(m));
+    const first = (w.blocks[0] && w.blocks[0].items[0] || {}).name || '';
+    const out = [run || h % 2 ? 'High Knees' : 'Jumping Jacks'];
+    const want = [];
+    if (legs) want.push(run ? 'Leg Swings' : "World's Greatest Stretch");
+    if (push || pull || top.has('shoulders')) want.push(pull && Moves.isKnown('Band Pull-Apart') ? 'Band Pull-Apart' : 'Arm Circles');
+    if (hinge) want.push('Inchworm');
+    if (top.has('core') || top.has('lowback')) want.push('Bird Dog');
+    // Last: rehearse the first big move with body weight, so the warm-up ends where the workout starts.
+    const rehearse = /squat|lunge|leg press|step/i.test(first) ? 'Bodyweight Squat' : /deadlift|swing|hinge|good morning/i.test(first) ? 'Glute Bridge' : /bench|press|push|dip/i.test(first) ? 'Push-ups' : run ? 'Walking Lunge' : legs ? 'Bodyweight Squat' : 'Push-ups';
+    for (const n of want) { if (out.length >= 3) break; if (n !== rehearse && Moves.isKnown(n) && !used.has(n) && !out.includes(n)) { out.push(n); used.add(n); } }
+    for (const n of ['Arm Circles', 'Leg Swings', 'Inchworm']) { if (out.length >= 3) break; if (n !== rehearse && !out.includes(n)) out.push(n); }
+    out.push(rehearse);
+    return out;
   }
   function estSec(w) {
     let s = 0;
     w.blocks.forEach(b => { for (let r = 0; r < b.rounds; r++) { b.items.forEach((it, i) => { s += it.time || Math.round((it.reps || 10) * repMs(it.name) / 1000); if (i < b.items.length - 1) s += b.gap || 0; }); s += b.rest; } s -= b.rest; s += 15; });
-    if (w.warm) s += 4 * 35; if (w.cool) s += 4 * 35;
+    if (w.warm) s += warmList(w).length * 35; if (w.cool) s += coolList(w).length * 35;
     return Math.max(60, s);
   }
   const amtTxt = it => (it.time ? `${it.time} s` : `${it.reps} reps`) + (it.w ? ` · ${wOut(it.w)} ${wUnit()}` : '');
@@ -192,7 +239,7 @@ const Coach = (() => {
         <div class="wkmeta"><span>${ic('stopwatch')}~${Math.round(estSec(w) / 60)} min</span><span>${ic('dumbbell')}${esc(eqOf(w))}</span><span>${ic('list')}${allItems(w).length} moves</span></div>
         ${w.warm ? `<div class="wkwarm">${ic('flame')}<span><b>Warm-up · 2 min</b> ${esc(warmList(w).join(', '))}</span></div>` : ''}
         <div class="block" style="padding:0">${blocks}</div>
-        ${w.cool ? `<div class="wkwarm">${ic('lotus')}<span><b>Cool-down · 2 min</b> ${esc(coolList(w).join(', '))}</span></div>` : ''}
+        ${w.cool ? `<div class="wkwarm">${ic('lotus')}<span><b>Cool-down · ${Math.round(coolList(w).length * 35 / 60 * 2) / 2} min</b> ${esc(coolList(w).join(', '))}</span></div>` : ''}
         <div class="wkpace"><span>Rep speed</span><div class="seg sm">${['slow', 'normal', 'fast'].map(k => `<button class="${(S.repSpeed || 'normal') === k ? 'on' : ''}" data-sp="${k}">${k[0].toUpperCase() + k.slice(1)}</button>`).join('')}</div></div>
         <p class="hint">Tap an exercise to see how to do it. The voice counts every rep at this speed.</p>`;
       Moves.mount(scr);
@@ -236,7 +283,7 @@ const Coach = (() => {
         <div id="wrows"></div>
         <div class="block" style="margin-top:14px">
           <button class="set-row" data-a="warm"><span class="st"><div class="t">Warm-up first</div><div class="s">2 minutes matched to your moves</div></span><span class="toggle" id="tw"></span></button>
-          <button class="set-row" data-a="cool"><span class="st"><div class="t">Cool-down after</div><div class="s">2 minutes of stretches</div></span><span class="toggle" id="tc"></span></button>
+          <button class="set-row" data-a="cool"><span class="st"><div class="t">Cool-down after</div><div class="s">About 2–3 minutes, stretching the muscles you trained</div></span><span class="toggle" id="tc"></span></button>
         </div>
         <p class="hint" id="west"></p>
       </div></div>

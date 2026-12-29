@@ -1,5 +1,10 @@
 # RepRise changelog
 
+## 1.2 · Warm-ups and cool-downs that fit the workout
+- Cool-down was the same four stretches for almost every workout (it only checked "legs or upper body"). Now it stretches the 5 muscles each workout worked hardest, counted from your sets; run days add calves, hamstrings and hip flexors. It picks from 40+ stretches, with 3D demos where available.
+- Warm-up now matches the workout too: pulse raiser, mobility for the muscles you'll use, and it ends by rehearsing the first lift with body weight (e.g. Bodyweight Squat before Squat).
+- The same workout always gets the same warm-up and cool-down, so the preview matches the session. Time estimates use the real list length.
+
 ## 1.1 · Blue design + reliability fixes from the audit
 - New blue look from the RepRise sample: light by default, dark navy option, blue RR logo (app icon, splash and header), colours as named roles in gym.css.
 - Home: one "Today's workout" card with Start, a stats row (streak, sessions this month, minutes this week), a weekly-goal ring, "Your week" list, the plan, then more training. Four-tab dock (no extra centre button).
