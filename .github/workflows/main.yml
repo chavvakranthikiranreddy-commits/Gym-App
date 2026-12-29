@@ -29,7 +29,10 @@ jobs:
           python3 scripts/fetch_exercise_photos.py
 
       - name: Install packages
-        run: npm install
+        run: npm ci
+
+      - name: Test (scripts parse + app behaviour in headless Chrome)
+        run: npm test
 
       - name: Copy app into Android project
         run: npx cap sync android
