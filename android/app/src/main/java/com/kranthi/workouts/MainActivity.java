@@ -27,12 +27,19 @@ public class MainActivity extends BridgeActivity {
         applyFontScale();
     }
 
-    /** Follow the phone's font size setting (Settings → Display → Font size), capped tightly so big numbers (timers, totals) stay inside their circles and cards. */
+    /** Follow the phone's font size setting (Settings → Display → Font size) all the way up to 200%.
+     *  The page gets the same scale as --tz, so only the giant timer digits (already huge) are held at their size
+     *  and stay inside their circles; all reading text grows. */
     private void applyFontScale() {
         try {
             float scale = getResources().getConfiguration().fontScale;
-            int zoom = Math.max(90, Math.min(108, Math.round(scale * 100)));
-            if (getBridge() != null && getBridge().getWebView() != null) getBridge().getWebView().getSettings().setTextZoom(zoom);
+            final int zoom = Math.max(85, Math.min(200, Math.round(scale * 100)));
+            if (getBridge() != null && getBridge().getWebView() != null) {
+                getBridge().getWebView().getSettings().setTextZoom(zoom);
+                final String js = "document.documentElement.style.setProperty('--tz','" + (zoom / 100f) + "')";
+                getBridge().getWebView().post(() -> getBridge().getWebView().evaluateJavascript(js, null));
+                getBridge().getWebView().postDelayed(() -> getBridge().getWebView().evaluateJavascript(js, null), 1500);
+            }
         } catch (Exception ignored) {
             // keep the default size
         }

@@ -693,7 +693,8 @@ const Coach = (() => {
   // Back-friendly swaps happen before the workout starts, so you see exactly what changed.
   async function play(w0, resume) {
     if (PL) return;
-    let w = w0;
+    // A private copy: swaps during the session change this workout (and its history), never the saved template.
+    let w = clone(w0);
     if (!resume) {
       const swaps = [];
       const w2 = clone(w0);
@@ -711,16 +712,18 @@ const Coach = (() => {
     const done = resume ? resume.done : {}; // "bi:ii" -> [{ w, r, e }]
     const pain = new Set(resume ? resume.pain || [] : []);
     // Every set is stored as completed (reps or seconds) or skipped; skipped sets never count as done.
-    const logSet = (ref, wv, r, e, extra) => { const k = ref.bi + ':' + ref.ii; (done[k] = done[k] || [])[ref.r] = Object.assign({ w: wv || 0, r, e: e == null ? undefined : e }, extra || {}); if (!(extra && extra.skipped)) lastRef = ref; };
+    // Each set also keeps the exercise actually done (n), so a mid-workout swap is saved under the right name.
+    const setName = ref => { const x = steps.find(y => y.ref && y.ref.bi === ref.bi && y.ref.ii === ref.ii && y.ref.r === ref.r); return x ? x.name : undefined; };
+    const logSet = (ref, wv, r, e, extra) => { extra = Object.assign({ n: setName(ref) }, extra || {}); const k = ref.bi + ':' + ref.ii; (done[k] = done[k] || [])[ref.r] = Object.assign({ w: wv || 0, r, e: e == null ? undefined : e }, extra || {}); if (!(extra && extra.skipped)) lastRef = ref; };
     let lastRef = resume ? resume.lastRef || null : null;
     const scr = el(`<section class="screen coach"><header class="topbar"><div class="tb-left"><button class="round-btn" data-a="x" aria-label="Stop">${ic('close')}</button></div><h1 id="cphase">${esc(w.name)}</h1><div class="tb-right"><button class="round-btn" data-a="pace" id="cpace" aria-label="Rep speed">${ic('stopwatch')}</button></div></header>
       <div class="cprog"><i id="cbar"></i></div>
       <div class="cbody" id="cbody"></div>
       <div class="cctl"><button class="round-btn big" data-a="prev" aria-label="Back">${ic('chevL')}</button><button class="cplay" data-a="pp" id="cpp" aria-label="Pause">${ic('pause')}</button><button class="round-btn big" data-a="next" aria-label="Skip set or next step">${ic('chevR')}</button></div></section>`);
     layer.appendChild(scr);
-    const st = PL = { i: resume ? Math.min(resume.i, steps.length - 1) : 0, t0: Date.now(), paused: 0, pausedAt: resume ? Date.now() : 0, lastRep: 0, lastSec: -1, fig: null, start: resume ? resume.start : Date.now(), extra: 0 };
+    const st = PL = { i: resume ? Math.min(resume.i, steps.length - 1) : 0, t0: Date.now(), paused: 0, pausedAt: resume ? Date.now() : 0, pausedAll: resume ? (resume.pausedAll || 0) + (resume.pausedAt ? 0 : Math.max(0, Date.now() - (resume.at || Date.now()))) + (resume.pausedAt ? Math.max(0, Date.now() - resume.pausedAt) : 0) : 0, lastRep: 0, lastSec: -1, fig: null, start: resume ? resume.start : Date.now(), extra: 0 };
     // Save progress so a workout survives the phone killing the app.
-    const persist = () => { try { DB.set('coachsession', { w, i: st.i, done, pain: [...pain], skip: [...skipped], lastRef, start: st.start, at: Date.now() }); } catch (e) { /* storage full */ } };
+    const persist = () => { try { DB.set('coachsession', { w, i: st.i, done, pain: [...pain], skip: [...skipped], lastRef, start: st.start, pausedAll: st.pausedAll, pausedAt: st.pausedAt || 0, at: Date.now() }); } catch (e) { /* storage full */ } };
     const forget = () => DB.del('coachsession');
     persist();
     // Screen off or app minimised: the workout keeps running. Only Pause, Back, Next or End change it.
@@ -824,7 +827,7 @@ const Coach = (() => {
     }
     function back() { if (st.i === 0) { st.t0 = Date.now(); st.paused = 0; return render(); } st.i = Math.max(0, st.i - 1); st.t0 = Date.now(); st.paused = 0; st.lastRep = 0; render(); cue(cur()); }
     function togglePause() {
-      if (st.pausedAt) { st.paused += Date.now() - st.pausedAt; st.pausedAt = 0; el2('cpp').innerHTML = ic('pause'); Awake.on(); }
+      if (st.pausedAt) { st.paused += Date.now() - st.pausedAt; st.pausedAll += Date.now() - st.pausedAt; st.pausedAt = 0; el2('cpp').innerHTML = ic('pause'); Awake.on(); }
       else { st.pausedAt = Date.now(); el2('cpp').innerHTML = ic('play'); persist(); }
       { const ph = $('.cstage .exph', scr); if (ph) ph.classList.toggle('paused', !!st.pausedAt); const cs = $('.cstage', scr); if (cs) { cs.classList.toggle('paused', !!st.pausedAt); const cp = $('.cpaused', cs); if (cp) cp.textContent = st.pausedAt ? 'Paused' : ''; } }
     }
@@ -849,14 +852,21 @@ const Coach = (() => {
       // Strength sets keep weight and reps; timed sets keep seconds; skipped sets are counted but never as done.
       w.blocks.forEach((b, bi) => b.items.forEach((it, ii) => {
         const all = (done[bi + ':' + ii] || []).filter(Boolean);
-        const sets = all.filter(x => !x.skipped && (x.r > 0 || x.t > 0)).map(x => x.t != null ? { t: x.t } : Object.assign({ w: Math.round((x.w || 0) * 10) / 10, r: x.r }, x.e != null ? { e: x.e } : {}));
-        const skippedN = all.filter(x => x.skipped).length;
-        if (sets.length || skippedN) exercises.push(Object.assign({ name: it.name, sets }, it.time ? { timed: true } : {}, skippedN ? { skipped: skippedN } : {}));
+        const names = [...new Set(all.map(x => x.n || it.name))];
+        names.forEach(nm => {
+          const mine = all.filter(x => (x.n || it.name) === nm);
+          const sets = mine.filter(x => !x.skipped && (x.r > 0 || x.t > 0)).map(x => x.t != null ? { t: x.t } : Object.assign({ w: Math.round((x.w || 0) * 10) / 10, r: x.r }, x.e != null ? { e: x.e } : {}));
+          const skippedN = mine.filter(x => x.skipped).length;
+          if (sets.length || skippedN) exercises.push(Object.assign({ name: nm, sets }, it.time ? { timed: true } : {}, skippedN ? { skipped: skippedN } : {}, nm !== (w0.blocks[bi] && w0.blocks[bi].items[ii] || {}).name ? { planned: (w0.blocks[bi].items[ii] || {}).name } : {}));
+        });
       }));
-      const dur = Math.round((Date.now() - st.start) / 1000);
+      // Active time leaves out pauses and time the app was closed; elapsed is wall-clock time from start to finish.
+      const now = Date.now(), pausedNow = st.pausedAt ? now - st.pausedAt : 0;
+      const elapsedSec = Math.round((now - st.start) / 1000);
+      const dur = Math.max(0, Math.round((now - st.start - st.pausedAll - pausedNow) / 1000));
       const prs = [];
       exercises.forEach(ex => { if (!ex.sets.length) return; const s0 = exerciseStats(ex.name); const top = Math.max(...ex.sets.map(x => x.w || 0)); if (s0.sessions.length && top > s0.maxW && top > 0) prs.push(`${ex.name}: ${wOut(top)} ${wUnit()} (heaviest)`); });
-      const entry = { id: uid(), date: dkey(new Date()), at: st.start, title: w.name, kind: 'gym', cat: 'Strength', dur, exercises: exercises.filter(x => x.sets.length || x.skipped), notes: '', feel: 0, color: w.color || S.accent, auto: true, prs, wk: w.id, pain: pain.size ? [...pain] : undefined };
+      const entry = { id: uid(), date: dkey(new Date()), at: st.start, title: w.name, kind: 'gym', cat: 'Strength', dur, elapsed: elapsedSec, exercises: exercises.filter(x => x.sets.length || x.skipped), notes: '', feel: 0, color: w.color || S.accent, auto: true, prs, wk: w.id, pain: pain.size ? [...pain] : undefined };
       log.push(entry); setTimeout(() => celebratePRs(entry), 900);
       if (saveLog() === false) {
         // Storage is full: keep the session so nothing is lost, and say so instead of claiming success.
@@ -869,7 +879,7 @@ const Coach = (() => {
       forget();
       const sets = entry.exercises.reduce((a, x) => a + x.sets.length, 0), vol = entry.exercises.reduce((a, x) => a + x.sets.reduce((b, s) => b + (s.w || 0) * (s.r || 0), 0), 0);
       const skippedAll = entry.exercises.reduce((a, x) => a + (x.skipped || 0), 0);
-      el2('cbody').innerHTML = `<div class="cdone"><div class="cdbig">💪</div><h2>${early ? 'Saved' : 'Workout complete'}</h2><p class="sub">${esc(w.name)} · ${fmtMins(dur)}</p>
+      el2('cbody').innerHTML = `<div class="cdone"><div class="cdbig">💪</div><h2>${early ? 'Saved' : 'Workout complete'}</h2><p class="sub">${esc(w.name)} · ${fmtMins(dur)} active${elapsedSec - dur >= 60 ? ` · ${fmtMins(elapsedSec)} total` : ''}</p>
         <div class="stats"><div class="stat"><div class="k">Sets done</div><div class="v">${sets}</div>${skippedAll ? `<div class="s">${skippedAll} skipped</div>` : ''}</div><div class="stat"><div class="k">Lifted</div><div class="v sm">${vol ? Math.round(S.unit === 'lb' ? vol * KG_LB : vol).toLocaleString() + ' ' + wUnit() : '—'}</div></div></div>
         ${typeof finishExtras === 'function' ? finishExtras(entry) : ''}
         ${prs.length ? `<div class="prs">🏆 <b>New personal record${prs.length > 1 ? 's' : ''}</b><br>${prs.map(esc).join('<br>')}</div>` : ''}
@@ -912,6 +922,8 @@ const Coach = (() => {
         case 'busy': {
           const s = cur(); const isWork = s.k === 'reps' || s.k === 'time'; const from = isWork || s.k === 'ready' ? s.name : s.next; const it = isWork ? s.it : s.nextIt;
           const swapTo = to => {
+            const keys = new Set(); for (let j = st.i; j < steps.length; j++) { const x = steps[j]; if (x.ref && x.name === from) keys.add(x.ref.bi + ':' + x.ref.ii); }
+            keys.forEach(k => { const [bi, ii] = k.split(':').map(Number); const item = w.blocks[bi] && w.blocks[bi].items[ii]; if (item) item.name = to; });
             for (let j = st.i; j < steps.length; j++) { const x = steps[j]; if (x.name === from) x.name = to; if (x.next === from) x.next = to; if (x.it && x.it.name === from) x.it = Object.assign({}, x.it, { name: to }); if (x.nextIt && x.nextIt.name === from) x.nextIt = Object.assign({}, x.nextIt, { name: to }); }
             toast(`Switched to ${to} for the rest of this workout`); persist(); render();
           };

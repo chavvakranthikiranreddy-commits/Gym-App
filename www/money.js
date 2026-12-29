@@ -1544,8 +1544,8 @@ const Money = (() => {
   function loadPdfJs() {
     if (window.pdfjsLib) return Promise.resolve(window.pdfjsLib);
     if (!pdfjsP) pdfjsP = new Promise((res, rej) => {
-      const s = document.createElement('script'); s.src = 'lib/pdf.min.js';
-      s.onload = () => { window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'lib/pdf.worker.min.js'; res(window.pdfjsLib); };
+      const s = document.createElement('script'); s.src = 'vendor/pdfjs/pdf.min.js';
+      s.onload = () => { window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'vendor/pdfjs/pdf.worker.min.js'; res(window.pdfjsLib); };
       s.onerror = () => { pdfjsP = null; rej(new Error('pdf reader missing')); };
       document.head.appendChild(s);
     });

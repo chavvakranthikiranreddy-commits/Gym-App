@@ -1,29 +1,37 @@
 /* ==========================================================================
-   RepRise (8.3) · light, soft cards, dark 3D cards, floating dark dock.
-   Active only in the gym build: <html data-gym="1">. Dark and Glow themes keep their own colours
-   and these components follow them through the shared tokens.
+   RepRise · blue system (from the RepRise sample): light by default, dark navy option.
+   Every colour below is a named role, so a future brand colour change is one edit here.
+   Active only in the gym build: <html data-gym="1">.
    ========================================================================== */
-:root[data-gym="1"][data-theme="light"] {
-  --bg: #F5F5F3; --surface: #FFFFFF; --surface-2: #F1F1EE; --surface-3: #E7E7E3;
-  --line: #E6E6E2; --card-line: #EBEBE7; --text: #16171B; --muted: #55575E; --faint: #6B6D73; --nav: #16171B;
-  --shadow: 0 10px 30px rgba(20, 20, 30, .06);
-  --pf-radius-card: 24px; --pf-radius-feature: 28px; --radius: 24px;
-}
 :root[data-gym="1"] { --display: 'Outfit', 'Inter', system-ui, sans-serif; --title: 'Outfit', 'Inter', system-ui, sans-serif;
-  --g-hot: #CBA663; --g-gold-ink: #16171B; --g-run: #23885A; --g-miss: #D23F3F;
-  --g-dark: radial-gradient(120% 90% at 60% 18%, #3D3F48, #16171B 72%); }
+  --pf-radius-card: 22px; --pf-radius-feature: 26px; --radius: 22px; }
+:root[data-gym="1"][data-theme="light"] {
+  --bg: #F3F6FB; --surface: #FFFFFF; --surface-2: #EDF2FA; --surface-3: #DCE5F2;
+  --line: #E1E7F0; --card-line: #E4EAF3; --text: #0E1525; --muted: #535E76; --faint: #66718A; --nav: #FFFFFF;
+  --shadow: 0 8px 24px rgba(16, 36, 84, .07);
+  --g-brand: #1F5EFF; --g-on-brand: #FFFFFF; --g-brand-text: #1A4FD8; --g-brand-soft: #E3EBFF; --g-meter: #1F5EFF;
+  --g-run: #0277B6; --g-miss: #D6343B; --g-tile: linear-gradient(160deg, #EEF3FA, #DCE5F2); --g-tile-text: #0E1525; --g-tile-sub: #535E76; }
+:root[data-gym="1"][data-theme="dark"], :root[data-gym="1"][data-theme="glow"] {
+  --bg: #0A1020; --surface: #131C2E; --surface-2: #1A2539; --surface-3: #27334B;
+  --line: #22304A; --card-line: #1F2B42; --text: #F2F5FA; --muted: #A6B1C6; --faint: #7B88A3; --nav: #131C2E;
+  --shadow: 0 10px 28px rgba(0, 0, 0, .35);
+  --g-brand: #2F6BFF; --g-on-brand: #FFFFFF; --g-brand-text: #8DB1FF; --g-brand-soft: rgba(47, 107, 255, .2); --g-meter: #45C8FF;
+  --g-run: #45C8FF; --g-miss: #FF6B6B; --g-tile: linear-gradient(160deg, #1B2740, #111A2C); --g-tile-text: #F2F5FA; --g-tile-sub: #A6B1C6; }
+:root[data-gym="1"] { --g-hero: linear-gradient(135deg, #3A74FF 0%, #1F5EFF 45%, #1240C9 100%);
+  --g-hot: var(--g-brand); --g-gold-ink: var(--g-on-brand); --g-dark: var(--g-tile); }
 :root[data-gym="1"] :is(h1, h2, .ptitle, .topbar h1, .sheet h2, .big, .cbig) { font-family: var(--display); letter-spacing: -.01em; }
 
-/* Header and dock */
-:root[data-gym="1"] .phead .brand.rr { display: inline-flex; align-items: center; gap: 8px; font: 700 20px var(--display); letter-spacing: -.01em; text-transform: none; }
-:root[data-gym="1"] .phead .brand.rr img { width: 26px; height: 26px; }
+/* Header logo: the RR mark as a mask, so it always takes the brand colour */
+:root[data-gym="1"] .phead .brand.rr { display: inline-flex; align-items: center; gap: 8px; font: 700 21px var(--display); letter-spacing: -.01em; text-transform: none; color: var(--text); }
+.rrmark { display: inline-block; width: 30px; height: 30px; background: var(--g-brand);
+  -webkit-mask: url(brand/reprise-mark.png) center / contain no-repeat; mask: url(brand/reprise-mark.png) center / contain no-repeat; }
 :root[data-gym="1"] .phead [data-mb="settings"] { display: none; }
-:root[data-gym="1"][data-theme="light"] .dock { background: #16171B; border: 0; border-radius: 34px; box-shadow: 0 14px 30px rgba(20, 20, 30, .25); }
-:root[data-gym="1"][data-theme="light"] .dk { color: #E9E9EC; }
-:root[data-gym="1"][data-theme="light"] .dk.on { color: #16171B; }
-:root[data-gym="1"][data-theme="light"] .dkpill { background: #FFFFFF; }
-:root[data-gym="1"] .dkplus.dkgo { background: var(--g-hot); color: var(--g-gold-ink); border: 0; box-shadow: 0 6px 18px rgba(203, 166, 99, .35); }
-:root[data-gym="1"] .dkplus.dkgo svg { width: 20px; height: 20px; }
+
+/* Dock: four tabs, the active one is a filled blue pill */
+:root[data-gym="1"] .dock { grid-template-columns: repeat(4, 1fr); background: var(--nav); border: 1px solid var(--card-line); border-radius: 30px; box-shadow: var(--shadow); }
+:root[data-gym="1"] .dk { color: var(--muted); min-height: 52px; }
+:root[data-gym="1"] .dk.on { color: var(--g-on-brand); }
+:root[data-gym="1"] .dkpill { background: var(--g-brand); border-radius: 22px; box-shadow: none; }
 
 /* Home */
 .ghome { display: flex; flex-direction: column; gap: 14px; }
@@ -37,14 +45,14 @@
 .gday { height: 66px; border: 0; border-radius: 20px; background: var(--surface-2); color: var(--text); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font: inherit; cursor: pointer; padding: 0; }
 .gday .gdw { font-size: 11px; color: var(--muted); }
 .gday b { font: 600 17px var(--display); }
-.gday.sel { background: var(--text); color: var(--bg); }
+.gday.sel { background: var(--g-brand); color: var(--g-on-brand); }
 .gday.sel .gdw { color: inherit; opacity: .8; }
-.gday.today:not(.sel) { box-shadow: inset 0 0 0 2px var(--text); }
+.gday.today:not(.sel) { box-shadow: inset 0 0 0 2px var(--g-brand); }
 .gdot { display: inline-grid; place-items: center; width: 7px; height: 7px; border-radius: 50%; background: var(--text); flex: none; }
 .gdot.run { background: var(--g-run); }
 .gdot.rest { background: transparent; box-shadow: inset 0 0 0 1.5px var(--faint); }
 .gdot.missed { background: transparent; box-shadow: inset 0 0 0 2px var(--g-miss); }
-.gday.sel .gdot.lift { background: var(--bg); }
+.gday.sel .gdot { background: var(--g-on-brand); box-shadow: none; }
 .gday.missed .gdot { background: transparent; box-shadow: inset 0 0 0 2px var(--g-miss); width: 9px; height: 9px; }
 .gday.done .gdot { width: 16px; height: 16px; }
 .gday.done .gdot svg { width: 10px; height: 10px; color: var(--bg); stroke-width: 3.5; }
@@ -61,7 +69,7 @@
 .gtt b { font: 600 16px var(--display); }
 .gtt small { font-size: 12px; color: var(--muted); }
 .gtt em { font-style: normal; font-weight: 600; color: var(--text); }
-.gplay { width: 50px; height: 50px; border-radius: 25px; border: 0; background: var(--text); color: var(--bg); display: grid; place-items: center; flex: none; cursor: pointer; }
+.gplay { width: 50px; height: 50px; border-radius: 25px; border: 0; background: var(--g-brand); color: var(--g-on-brand); display: grid; place-items: center; flex: none; cursor: pointer; }
 .gplay svg { width: 18px; height: 18px; }
 .gplay.ghost { background: var(--surface); color: var(--text); }
 .ggps { height: 46px; border-radius: 23px; border: 1px solid var(--line); background: transparent; color: var(--text); font: 600 14px var(--body, inherit); display: flex; align-items: center; justify-content: center; gap: 8px; cursor: pointer; }
@@ -111,8 +119,8 @@
 .gsearch input { border: 0; outline: 0; flex: 1; min-width: 0; font: inherit; font-size: 15px; background: transparent; color: var(--text); }
 .gfil { display: flex; gap: 8px; overflow-x: auto; margin: 0 -16px; padding: 0 16px; scrollbar-width: none; }
 .gfil::-webkit-scrollbar { display: none; }
-.gfil button { height: 40px; padding: 0 16px; border-radius: 20px; border: 1px solid var(--line); background: var(--surface); color: var(--text); font: 500 14px var(--body, inherit); flex: none; cursor: pointer; }
-.gfil button.on { background: var(--text); color: var(--bg); border-color: var(--text); }
+.gfil button { height: 44px; padding: 0 18px; border-radius: 22px; border: 1px solid var(--line); background: var(--surface); color: var(--text); font: 500 14px var(--body, inherit); flex: none; cursor: pointer; }
+.gfil button.on { background: var(--g-brand); color: var(--g-on-brand); border-color: var(--g-brand); }
 .ggrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .gtile { position: relative; height: 176px; border-radius: 24px; background: var(--g-dark); overflow: hidden; color: #FFFFFF; border: 0; text-align: left; padding: 0; cursor: pointer; font: inherit; }
 .gtart { position: absolute; left: 50%; top: 10px; width: 150px; transform: translateX(-50%); display: grid; place-items: center; }
@@ -131,7 +139,7 @@
 .gpw:last-child { border-bottom: 0; }
 .gpn { width: 34px; height: 34px; border-radius: 17px; background: var(--surface-2); display: grid; place-items: center; font: 600 15px var(--display); flex: none; }
 .gpw.light .gpn { background: transparent; box-shadow: inset 0 0 0 1.5px var(--faint); }
-.gpw.now .gpn { background: var(--text); color: var(--bg); box-shadow: none; }
+.gpw.now .gpn { background: var(--g-brand); color: var(--g-on-brand); box-shadow: none; }
 .gpw.past { opacity: .62; }
 .gpx { flex: 1; display: flex; flex-direction: column; gap: 2px; }
 .gpx small { font-size: 12px; color: var(--muted); }
@@ -155,13 +163,13 @@
 .gfld > span { font: 600 14px var(--body, inherit); }
 .gfld input { height: 48px; border-radius: 16px; border: 1px solid var(--line); background: var(--surface); color: var(--text); padding: 0 14px; font: inherit; }
 .gchips { display: flex; flex-wrap: wrap; gap: 8px; }
-.gchips button { height: 42px; padding: 0 14px; border-radius: 21px; border: 1px solid var(--line); background: var(--surface); color: var(--text); font: 500 14px var(--body, inherit); cursor: pointer; }
-.gchips button.on { background: var(--text); color: var(--bg); border-color: var(--text); }
+.gchips button { height: 44px; padding: 0 16px; border-radius: 22px; border: 1px solid var(--line); background: var(--surface); color: var(--text); font: 500 14px var(--body, inherit); cursor: pointer; }
+.gchips button.on { background: var(--g-brand); color: var(--g-on-brand); border-color: var(--g-brand); }
 
 /* Profile (top of Settings) */
 .gprof { margin-bottom: 8px; }
 .gpf { display: flex; align-items: center; gap: 14px; padding: 6px 2px 14px; }
-.gav { width: 58px; height: 58px; border-radius: 29px; background: var(--text); color: var(--bg); display: grid; place-items: center; font: 600 24px var(--display); flex: none; }
+.gav { width: 58px; height: 58px; border-radius: 29px; background: var(--g-brand); color: var(--g-on-brand); display: grid; place-items: center; font: 600 24px var(--display); flex: none; }
 .gpf span:last-child { display: flex; flex-direction: column; }
 .gpf b { font: 600 19px var(--display); }
 .gpf small { color: var(--muted); font-size: 13px; }
@@ -182,4 +190,129 @@
 /* RepRise logo in About and on the lock screen */
 :root[data-gym="1"] .about .brandlogo.rr, :root[data-gym="1"][data-theme="dark"] .about .brandlogo.rr { content: none; width: 56px; height: 56px; opacity: 1; }
 :root[data-gym="1"] .about .rrname { font: 700 18px var(--display); letter-spacing: -.01em; }
-:root[data-gym="1"] .applock .al-logo { display: grid; place-items: center; background: #0B0B0C; }
+:root[data-gym="1"] .applock .al-logo { display: grid; place-items: center; background: #0A1020; }
+
+/* ===== Home (sample layout) ===== */
+.ghome { gap: 16px; }
+.ghead h1 { font-size: 30px; line-height: 1.08; font-weight: 700; max-width: 12ch; }
+.gstreak { background: var(--surface); border: 1px solid var(--card-line); color: var(--text); }
+.gstreak svg { color: var(--g-brand); }
+.gdays { gap: 6px; }
+.gday { height: 64px; border-radius: 16px; background: var(--surface); border: 1px solid var(--card-line); }
+.gday.sel { border-color: var(--g-brand); }
+.gday.part .gdot { background: transparent; box-shadow: inset 0 0 0 2px var(--g-brand); }
+.gdot { background: var(--g-brand); }
+.gdot.run { background: var(--g-run); }
+.gday.done .gdot { background: var(--g-brand); }
+.gday.done .gdot svg { color: var(--g-on-brand); }
+.gday.sel.done .gdot { background: var(--g-on-brand); }
+.gday.sel.done .gdot svg { color: var(--g-brand); }
+
+.rhero { position: relative; overflow: hidden; border-radius: 26px; padding: 18px 18px 16px; min-height: 186px; background: var(--g-hero); color: #FFFFFF;
+  display: flex; flex-direction: column; align-items: flex-start; gap: 4px; box-shadow: 0 14px 30px rgba(31, 94, 255, .28); }
+.rhero.rest { background: linear-gradient(135deg, #2B3A5C, #1A2539); box-shadow: var(--shadow); }
+.rhart { position: absolute; right: -18px; top: -6px; width: 210px; pointer-events: none; }
+.rhart .x3dsp, .rhart img { filter: drop-shadow(0 8px 14px rgba(0, 0, 0, .25)); }
+.rhlab { position: relative; font: 700 12px var(--body, inherit); letter-spacing: .08em; text-transform: uppercase; opacity: .92; }
+.rhero h2 { position: relative; margin: 2px 0 0; font-size: 28px; line-height: 1.05; font-weight: 700; max-width: 9ch; }
+.rhero p { position: relative; margin: 0 0 10px; font-size: 15px; opacity: .92; }
+.rhbtns { position: relative; display: flex; gap: 8px; flex-wrap: wrap; margin-top: auto; }
+.rhgo, .rhgps { height: 48px; padding: 0 20px; border-radius: 24px; border: 0; display: inline-flex; align-items: center; gap: 8px; font: 700 16px var(--body, inherit); cursor: pointer; }
+.rhgo { background: #FFFFFF; color: #0E1525; }
+.rhgps { background: rgba(255, 255, 255, .18); color: #FFFFFF; border: 1px solid rgba(255, 255, 255, .45); }
+.rhgo svg, .rhgps svg { width: 18px; height: 18px; }
+.rhgo:active, .rhgps:active { transform: scale(.97); }
+
+.rstats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.rstats > div { background: var(--surface); border: 1px solid var(--card-line); border-radius: 18px; padding: 12px 8px; text-align: center; box-shadow: var(--shadow); }
+.rstats span { display: inline-flex; align-items: center; gap: 6px; }
+.rstats svg { width: 20px; height: 20px; color: var(--g-brand); }
+.rstats b { font: 700 22px var(--display); }
+.rstats small { display: block; margin-top: 2px; font-size: 12px; color: var(--muted); }
+
+.rgoal { display: flex; align-items: center; gap: 16px; background: var(--surface); border: 1px solid var(--card-line); border-radius: 22px; padding: 14px 16px; box-shadow: var(--shadow); }
+.rgoal > div { display: flex; flex-direction: column; gap: 2px; min-width: 0; padding-left: 16px; border-left: 1px solid var(--line); }
+.rgoal b { font: 700 19px var(--display); }
+.rgoal small { color: var(--muted); font-size: 14px; }
+.rring { width: 92px; height: 92px; flex: none; }
+.rring .rr0 { fill: none; stroke: var(--surface-3); stroke-width: 9; }
+.rring .rr1 { fill: none; stroke: var(--g-meter); stroke-width: 9; stroke-linecap: round; transition: stroke-dasharray .6s var(--pf-ease, ease); }
+.rring text { font: 700 20px var(--display); fill: var(--text); }
+.rchk { display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
+.rchk i { width: 26px; height: 26px; border-radius: 13px; display: grid; place-items: center; box-shadow: inset 0 0 0 2px var(--faint); }
+.rchk i.y { background: var(--g-meter); box-shadow: none; }
+.rchk i.p { box-shadow: inset 0 0 0 2px var(--g-meter); }
+.rchk i.m { box-shadow: inset 0 0 0 2px var(--g-miss); }
+.rchk svg { width: 14px; height: 14px; color: #FFFFFF; stroke-width: 3; }
+:root[data-theme="dark"] .rchk svg { color: #0A1020; }
+
+.gsect .linkbtn { color: var(--g-brand-text); font-weight: 700; }
+.rlist { display: flex; flex-direction: column; gap: 8px; }
+.rrow { display: flex; align-items: center; gap: 12px; width: 100%; padding: 8px 12px 8px 8px; border-radius: 18px; background: var(--surface); border: 1px solid var(--card-line); color: var(--text); text-align: left; font: inherit; cursor: pointer; min-height: 64px; }
+.rrart { width: 64px; height: 52px; border-radius: 12px; background: var(--surface-2); overflow: hidden; flex: none; display: grid; place-items: center; }
+.rrart .x3dsp { width: 74px; }
+.rrart.rpr svg { width: 26px; height: 26px; color: #E0A100; }
+.rrtx { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.rrtx b { font: 700 16px var(--display); }
+.rrtx small { font-size: 13px; color: var(--muted); }
+.rrgo { width: 34px; height: 34px; border-radius: 17px; display: grid; place-items: center; background: var(--surface-2); color: var(--text); flex: none; }
+.rrgo svg { width: 16px; height: 16px; }
+.rrow.done .rrgo { background: var(--g-brand); color: var(--g-on-brand); }
+
+.rplan { display: flex; align-items: center; gap: 12px; width: 100%; padding: 14px 16px; border-radius: 20px; background: var(--g-brand-soft); border: 0; color: var(--text); text-align: left; font: inherit; cursor: pointer; }
+.rplan > span:first-child { display: flex; flex-direction: column; gap: 2px; flex: none; }
+.rplan b { font: 700 16px var(--display); }
+.rplan small { font-size: 13px; color: var(--muted); }
+.rplan > svg { width: 18px; height: 18px; color: var(--g-brand-text); flex: none; }
+.gprog { flex: 1; height: 8px; border-radius: 4px; background: var(--surface-3); overflow: hidden; display: block; }
+.gprog i { display: block; height: 100%; min-width: 8px; border-radius: 4px; background: var(--g-meter); }
+
+.gtiles button { box-shadow: var(--shadow); }
+.gtiles svg { color: var(--g-brand); }
+:root[data-gym="1"] .gtiles button:first-child svg { color: var(--g-run); }
+
+/* Exercise tiles: light cards in light mode (like the sample), navy in dark */
+.gtile { background: var(--g-tile); color: var(--g-tile-text); border: 1px solid var(--card-line); }
+.gtile::after { background: linear-gradient(to top, var(--surface) 30%, transparent); opacity: .96; }
+:root[data-theme="dark"] .gtile::after { background: linear-gradient(to top, rgba(10, 16, 32, .96) 35%, rgba(10, 16, 32, 0)); }
+.gtx small { color: var(--g-tile-sub); opacity: 1; }
+
+/* ===== Progress summary ===== */
+.rprog { display: flex; flex-direction: column; gap: 12px; margin: 4px 0 16px; }
+.rpsum { background: var(--surface); border: 1px solid var(--card-line); border-radius: 22px; padding: 16px; box-shadow: var(--shadow); }
+.rpsh b { font: 700 22px var(--display); }
+.rpsh .rpbig { font-size: 40px; color: var(--g-brand-text); }
+.rpsh small { display: block; color: var(--muted); font-size: 14px; }
+.rpbars { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; height: 140px; margin-top: 14px; align-items: end; }
+.rpbars span { display: flex; flex-direction: column; align-items: center; gap: 6px; height: 100%; justify-content: flex-end; }
+.rpbars i { display: block; width: 100%; max-width: 30px; border-radius: 8px 8px 4px 4px; background: linear-gradient(to top, var(--g-brand), var(--g-meter)); }
+.rpbars i.z { background: var(--surface-3); }
+.rpbars small { font-size: 12px; color: var(--muted); }
+.rptiles { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.rptiles > div { background: var(--surface); border: 1px solid var(--card-line); border-radius: 20px; padding: 14px; display: flex; flex-direction: column; gap: 4px; box-shadow: var(--shadow); }
+.rptiles svg { width: 22px; height: 22px; color: var(--g-meter); }
+.rptiles b { font: 700 22px var(--display); }
+.rptiles small { color: var(--muted); font-size: 13px; }
+
+/* First run: Start fresh is the main button, Restore is second */
+.gbig { background: var(--g-brand); color: var(--g-on-brand); }
+.gbig.ghost { background: var(--surface); color: var(--text); }
+.gonbhero { background: var(--g-hero); }
+
+@media (prefers-reduced-motion: reduce) { .rring .rr1, .rhgo, .rhgps { transition: none; } }
+:root.rm .rring .rr1, :root.rm .gprog i { transition: none; }
+
+/* Large text (phone font size up to 200%): reading text grows; only the giant timer digits keep their size so they stay in their circles. */
+:root[data-gym="1"] .run-digits { font-size: calc(min(36vw, 34vh) / var(--tz, 1)); }
+:root[data-gym="1"] .run-label { font-size: calc(clamp(44px, 14vw, 84px) / var(--tz, 1)); }
+:root[data-gym="1"] .run-stat .v { font-size: calc(64px / var(--tz, 1)); }
+:root[data-gym="1"] .run-next .v { font-size: calc(48px / var(--tz, 1)); }
+:root[data-gym="1"] .run-meta .tot { font-size: calc(40px / var(--tz, 1)); }
+:root[data-gym="1"] .cbig { font-size: calc(96px / var(--tz, 1)); }
+:root[data-gym="1"] .cstage.rest ~ .cinfo .cbig { font-size: calc(clamp(88px, 27vw, 132px) / var(--tz, 1)); }
+/* Cards grow with the text instead of clipping it */
+:root[data-gym="1"] :is(.gtile, .rhero, .rrow, .rstats > div, .gday) { height: auto; }
+:root[data-gym="1"] .gtile { min-height: 176px; }
+:root[data-gym="1"] .gday { min-height: 64px; padding: 6px 0; }
+:root.rm[data-gym="1"] .cstage .x3d-stage, :root.rm .rhgo, :root.rm .rhgps { transition: none; }
+.gonbmark { filter: brightness(0) invert(1); }

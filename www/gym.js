@@ -29,7 +29,10 @@ const Rep = (() => {
   /* ---------- plan days ---------- */
   const itemOf = d => { const day = plan && plan[d.getDay()]; return day && !day.rest && day.items && day.items[0] ? day.items[0] : null; };
   const kindOf = it => !it ? 'rest' : (RUNS.has(it.ref) || /run/i.test(it.name || '')) ? 'run' : 'lift';
-  const doneOn = (it, k) => log.some(x => x.date === k && (it ? (x.wk === it.ref || x.title === it.name) : true));
+  // Done = a matching guided workout or a linked GPS run that covers the whole session.
+  // A GPS run linked to a run + core session counts as part done (partOn) until the rest is logged.
+  const doneOn = (it, k) => log.some(x => x.date === k && (it ? ((x.wk === it.ref && !x.part) || x.title === it.name) : true));
+  const partOn = (it, k) => !!it && !doneOn(it, k) && log.some(x => x.date === k && x.wk === it.ref && x.part);
   const anyOn = k => log.some(x => x.date === k);
   const wkOf = it => it && it.type === 'wk' ? Coach.byId(it.ref) : null;
   const minsOf = it => { const w = wkOf(it); return w ? Math.round(Coach.estSec(w) / 60) : null; };
@@ -39,60 +42,89 @@ const Rep = (() => {
   const art = it => { const n = firstMove(it); const id = n && Ex3D.idFor(n); return id ? Ex3D.posterHtml(id) : ''; };
   let pick = null; // the day shown in Home's session card (null = today)
 
-  /* ---------- Home ---------- */
+  /* ---------- Home: one Today card, a weekly summary, the week list, then everything else ---------- */
+  const weekMins = mon => Math.round(log.filter(x => x.date >= dkey(mon) && x.date < dkey(addDays(mon, 7))).reduce((a, x) => a + (x.dur || 0), 0) / 60);
+  const monthSessions = now => { const p = dkey(now).slice(0, 7); return log.filter(x => x.date.startsWith(p) && x.kind !== 'steps').length; };
+  const ring = (pct, size = 92) => { const r = size / 2 - 8, c = 2 * Math.PI * r; return `<svg class="rring" viewBox="0 0 ${size} ${size}" aria-hidden="true"><circle cx="${size / 2}" cy="${size / 2}" r="${r}" class="rr0"/>${pct ? '' : '<!--'}<circle cx="${size / 2}" cy="${size / 2}" r="${r}" class="rr1" stroke-dasharray="${(c * pct / 100).toFixed(1)} ${c.toFixed(1)}" transform="rotate(-90 ${size / 2} ${size / 2})"/>${pct ? '' : '-->'}<text x="50%" y="50%" dy=".35em" text-anchor="middle">${pct}%</text></svg>`; };
   function home() {
     const now = new Date(), today = dkey(now), mon = mondayOf(now);
     const days = [...Array(7)].map((_, i) => addDays(mon, i));
     const sel = pick ? new Date(pick + 'T00:00:00') : now; const selK = dkey(sel);
     const it = itemOf(sel), kind = kindOf(it), st = computeStats();
     const planned = days.filter(d => itemOf(d)), doneN = planned.filter(d => doneOn(itemOf(d), dkey(d))).length;
-    const h = now.getHours();
+    const pct = planned.length ? Math.round(doneN / planned.length * 100) : 0;
     const dayBtn = d => {
-      const k = dkey(d), i = itemOf(d), kd = kindOf(i), past = k < today, dn = i ? doneOn(i, k) : anyOn(k);
-      const state = dn ? 'done' : past && i ? 'missed' : '';
-      return `<button class="gday ${k === selK ? 'sel' : ''} ${k === today ? 'today' : ''} ${state}" data-gday="${k}" aria-pressed="${k === selK}" aria-label="${DAYS[d.getDay()]} ${d.getDate()}: ${kd === 'rest' ? 'rest day' : kd + (dn ? ', done' : state === 'missed' ? ', missed' : '')}">
+      const k = dkey(d), i = itemOf(d), kd = kindOf(i), past = k < today, dn = i ? doneOn(i, k) : anyOn(k), pt = partOn(i, k);
+      const state = dn ? 'done' : pt ? 'part' : past && i ? 'missed' : '';
+      return `<button class="gday ${k === selK ? 'sel' : ''} ${k === today ? 'today' : ''} ${state}" data-gday="${k}" aria-pressed="${k === selK}" aria-label="${DAYS[d.getDay()]} ${d.getDate()}: ${kd === 'rest' ? 'rest day' : kd + (dn ? ', done' : pt ? ', part done' : state === 'missed' ? ', missed' : '')}">
         <span class="gdw">${DAYS[d.getDay()]}</span><b>${d.getDate()}</b><i class="gdot ${kd}">${dn ? ic('check') : ''}</i></button>`;
     };
-    const card = d => {
+    const dn = it && doneOn(it, selK), pt = it && partOn(it, selK);
+    const label = selK === today ? "Today's workout" : `${DAYS[sel.getDay()]}, ${sel.toLocaleDateString([], { month: 'short', day: 'numeric' })}`;
+    const hero = it ? `<section class="rhero ${kind}" aria-label="${esc(label)}">
+        <span class="rhart" aria-hidden="true">${art(it)}</span>
+        <span class="rhlab">${esc(label)}${dn ? ' · done' : pt ? ' · run done, core to go' : ''}</span>
+        <h2>${esc(shortName(it))}</h2>
+        <p>${minsOf(it) ? minsOf(it) + ' min' : ''}${movesOf(it) ? ' · ' + movesOf(it) + ' exercises' : ''}</p>
+        <div class="rhbtns"><button class="rhgo" data-gstartday="${selK}">${ic('play')}${dn ? 'Do it again' : pt ? 'Finish the session' : 'Start workout'}</button>
+          ${kind === 'run' ? `<button class="rhgps" data-grun="${it.ref === 'hx-r2' ? 'hyrox' : 'run'}" data-gref="${esc(it.ref || '')}" data-gname="${esc(it.name || '')}">${ic('run')}GPS run</button>` : ''}</div>
+      </section>`
+      : `<section class="rhero rest" aria-label="Rest day"><span class="rhlab">${esc(label)}</span><h2>Rest day</h2><p>A 20–30 min walk and 15 min of mobility</p>
+        <div class="rhbtns"><button class="rhgo" data-gyoga>${ic('leaf')}Mobility</button></div></section>`;
+    const row = d => {
       const i = itemOf(d); if (!i) return '';
-      const k = dkey(d), dn = doneOn(i, k), mins = minsOf(i);
-      return `<button class="gwk ${dn ? 'done' : ''} ${kindOf(i)}" data-gopen="${k}">
-        <span class="gwart" aria-hidden="true">${art(i)}</span>
-        <span class="gchip">${DAYS[d.getDay()]}, ${d.toLocaleDateString([], { month: 'short', day: 'numeric' })}</span>
-        <span class="gwtx"><small>${dn ? 'Done' : mins ? mins + ' min' : ''}</small><b>${esc(shortName(i))}</b></span>
-        <span class="garr" aria-hidden="true">${dn ? ic('check') : '<svg viewBox="0 0 24 24"><path d="M7 17L17 7M9 7h8v8" fill="none" stroke="currentColor" stroke-width="2.2"/></svg>'}</span></button>`;
+      const k = dkey(d), d1 = doneOn(i, k), p1 = partOn(i, k), mins = minsOf(i), mv = movesOf(i);
+      return `<button class="rrow ${d1 ? 'done' : ''}" data-gopen="${k}"><span class="rrart" aria-hidden="true">${art(i)}</span>
+        <span class="rrtx"><b>${esc(shortName(i))}</b><small>${k === today ? 'Today' : DAYS[d.getDay()]}${mins ? ' · ' + mins + ' min' : ''}${mv ? ' · ' + mv + ' exercises' : ''}${d1 ? ' · done' : p1 ? ' · part done' : k < today ? ' · missed' : ''}</small></span>
+        <span class="rrgo" aria-hidden="true">${d1 ? ic('check') : ic('chevR')}</span></button>`;
     };
     const wn = weekNo(), ph = phaseOf(wn);
     view.innerHTML = `<div class="page ghome">
-      <div class="ghead"><div><span class="gsub">${now.toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'short' })}</span>
-        <h1>${h < 12 ? 'Morning' : h < 17 ? 'Hi' : 'Evening'}${S.name ? ', ' + esc(S.name) : ''}</h1></div>
+      <div class="ghead"><h1>Ready to rise${S.name ? `, <span>${esc(S.name)}</span>` : ''}?</h1>
         <span class="gstreak" aria-label="${st.cur} day streak">${ic('flame')}${st.cur}</span></div>
-      <section class="gweek" aria-label="This week">
-        <div class="gdays">${days.map(dayBtn).join('')}</div>
-        <div class="gkey" aria-hidden="true"><span><i class="gdot lift"></i>Lift</span><span><i class="gdot run"></i>Run</span><span><i class="gdot rest"></i>Rest</span><span><i class="gdot missed"></i>Missed</span></div>
-        ${it ? `<div class="gtoday">
-          <span class="gti ${kind}">${ic(kind === 'run' ? 'run' : 'dumbbell')}</span>
-          <span class="gtt"><b>${esc(shortName(it))}</b><small>${minsOf(it) ? minsOf(it) + ' min · ' : ''}${movesOf(it) ? movesOf(it) + ' exercises · ' : ''}<em>${selK === today ? 'Today' : DAYS[sel.getDay()]}${doneOn(it, selK) ? ' · done' : ''}</em></small></span>
-          <button class="gplay" data-gstartday="${selK}" aria-label="Open ${esc(shortName(it))}">${ic('play')}</button></div>
-          ${kind === 'run' ? `<button class="ggps" data-grun="${it.ref === 'hx-r2' ? 'hyrox' : 'run'}">${ic('run')}Run outside with GPS${it.ref === 'hx-r2' ? ' · laps and station prompts' : ''}</button>` : ''}`
-        : `<div class="gtoday rest"><span class="gti rest">${ic('leaf')}</span><span class="gtt"><b>Rest day</b><small>A 20–30 min walk and 15 min of mobility</small></span>
-          <button class="gplay ghost" data-gyoga aria-label="Open yoga and mobility">${ic('play')}</button></div>`}
-      </section>
-      ${planned.length ? `<div class="gsect"><h2>This week <small>${doneN} of ${planned.length} done</small></h2><button class="linkbtn" data-tab="calendar">Calendar</button></div>
-        <div class="gscroll">${days.map(card).join('')}</div>` : `<button class="nudge" data-geditplan><b>Plan your week</b><span>Pick a workout for each training day.</span></button>`}
-      ${hasHyrox() ? `<div class="gsect"><h2>Your plan</h2></div>
-      <section class="gplan">
-        <span class="gplanart" aria-hidden="true">${(() => { const i3 = Ex3D.idFor('Squat'); return i3 ? Ex3D.posterHtml(i3) : ''; })()}</span>
-        <div class="gglass"><div class="gpt"><span><b>HYROX 5-day plan</b><small>Week ${Math.min(wn, 12)} of 12 · ${esc(ph[2])}</small></span><span class="gpill">${doneN} / ${planned.length} done</span></div>
-          <div class="gpb"><button class="gbtn" data-gplan>View plan</button><button class="gbtn soft" data-tab="progress">${ic('chart')}Progress</button></div></div>
-      </section>` : ''}
-      <div class="gsect"><h2>Train</h2></div>
+      <div class="gdays" role="group" aria-label="This week">${days.map(dayBtn).join('')}</div>
+      ${hero}
+      <div class="rstats">
+        <div><span>${ic('flame')}<b>${st.cur}</b></span><small>Day streak</small></div>
+        <div><span>${ic('calendar')}<b>${monthSessions(now)}</b></span><small>Sessions this month</small></div>
+        <div><span>${ic('clock')}<b>${weekMins(mon)}</b></span><small>Minutes this week</small></div>
+      </div>
+      ${planned.length ? `<section class="rgoal" aria-label="Weekly goal: ${doneN} of ${planned.length} workouts">${ring(pct)}
+        <div><b>Weekly goal</b><small>${doneN} of ${planned.length} workouts</small>
+        <div class="rchk" aria-hidden="true">${planned.map(d => { const k = dkey(d), i = itemOf(d); return `<i class="${doneOn(i, k) ? 'y' : partOn(i, k) ? 'p' : k < today ? 'm' : ''}">${doneOn(i, k) ? ic('check') : ''}</i>`; }).join('')}</div></div></section>
+      <div class="gsect"><h2>Your week</h2><button class="linkbtn" data-gplan>See plan</button></div>
+      <div class="rlist">${days.map(row).join('')}</div>`
+      : `<button class="nudge" data-geditplan><b>Plan your week</b><span>Pick a workout for each training day.</span></button>`}
+      ${hasHyrox() ? `<button class="rplan" data-gplan><span><b>HYROX 5-day plan</b><small>Week ${Math.min(wn, 12)} of 12 · ${esc(ph[2])}</small></span>
+        <span class="gprog" aria-hidden="true"><i style="width:${Math.round(Math.min(wn, 12) / 12 * 100)}%"></i></span>${ic('chevR')}</button>` : ''}
+      <div class="gsect"><h2>More training</h2></div>
       <div class="gtiles">
         <button data-grun="run">${ic('run')}<b>Outdoor run</b><small>GPS, pace, laps</small></button>
         <button data-gyoga>${ic('leaf')}<b>Yoga &amp; mobility</b><small>Guided routines</small></button>
         <button data-tab="timers">${ic('dumbbell')}<b>All workouts</b><small>Templates, builder, programs</small></button>
         <button data-tab="g-lib">${ic('cube')}<b>3D exercises</b><small>680 moves</small></button>
       </div>
+    </div>`;
+  }
+
+  /* ---------- Progress: this week's summary on top of the existing charts ---------- */
+  function progressTop() {
+    const now = new Date(), mon = mondayOf(now), lastMon = addDays(mon, -7);
+    const inWeek = (x, m) => x.date >= dkey(m) && x.date < dkey(addDays(m, 7)) && x.kind !== 'steps';
+    const thisW = log.filter(x => inWeek(x, mon)), lastW = log.filter(x => inWeek(x, lastMon));
+    const perDay = [...Array(7)].map((_, i) => { const k = dkey(addDays(mon, i)); return Math.round(log.filter(x => x.date === k && x.kind !== 'steps').reduce((a, x) => a + (x.dur || 0), 0) / 60); });
+    const mx = Math.max(30, ...perDay);
+    const diff = lastW.length ? Math.round((thisW.length - lastW.length) / lastW.length * 100) : null;
+    const allMins = Math.round(log.reduce((a, x) => a + (x.kind === 'steps' ? 0 : x.dur || 0), 0) / 60);
+    let wkStreak = 0; for (let m = new Date(mon); ; m = addDays(m, -7)) { if (log.some(x => inWeek(x, m))) wkStreak++; else if (dkey(m) !== dkey(mon)) break; if (wkStreak > 520) break; }
+    const prs = log.filter(x => (x.prs || []).length).sort((a, b) => b.at - a.at).slice(0, 2);
+    return `<div class="rprog">
+      <section class="rpsum"><div class="rpsh"><div><b class="rpbig">${thisW.length}</b> <b>workout${thisW.length === 1 ? '' : 's'}</b><small>This week${diff != null ? ` · ${diff >= 0 ? '+' : ''}${diff}% vs last week` : ''}</small></div></div>
+        <div class="rpbars" role="img" aria-label="Active minutes per day this week: ${perDay.join(', ')}">${perDay.map((v, i) => `<span><i style="height:${Math.max(4, Math.round(v / mx * 100))}%" class="${v ? '' : 'z'}"></i><small>${DAYS[(i + 1) % 7]}</small></span>`).join('')}</div>
+        <p class="hint" style="margin:6px 0 0">Bars show active minutes (pauses not counted).</p></section>
+      <div class="rptiles"><div>${ic('clock')}<b>${allMins >= 60 ? Math.floor(allMins / 60) + 'h ' + (allMins % 60) + 'm' : allMins + 'm'}</b><small>Total training time</small></div>
+        <div>${ic('flame')}<b>${wkStreak} week${wkStreak === 1 ? '' : 's'}</b><small>Weeks in a row with training</small></div></div>
+      ${prs.length ? `<div class="gsect"><h2>Recent personal records</h2></div><div class="rlist">${prs.map(x => `<div class="rrow"><span class="rrart rpr" aria-hidden="true">${ic('trophy') || ic('star')}</span><span class="rrtx"><b>${esc(x.prs[0])}</b><small>${esc(shortDate(x.at))}${x.prs.length > 1 ? ` · +${x.prs.length - 1} more` : ''}</small></span></div>`).join('')}</div>` : ''}
     </div>`;
   }
 
@@ -139,25 +171,68 @@ const Rep = (() => {
       return `<div class="gpday"><span>${DAYS[d]}</span><b>${i ? esc(shortName(i)) : 'Rest'}</b>${i ? `<button class="linkbtn" data-gwk="${esc(i.ref || '')}">Open</button>` : ''}</div>`; }).join('');
     const scr = el(`<section class="screen gplanscr"><div class="topbar"><button class="round-btn" data-a="close" aria-label="Back">${ic('chevL')}</button><h1>HYROX 5-day plan</h1></div>
       <div class="page">
-        <p class="sub" style="margin:0 0 12px">Week ${Math.min(wn, 12)} of 12 · ${esc(phaseOf(wn)[2])}${race != null ? ` · ${race >= 0 ? race + ' days to your race' : 'race day passed'}` : ''}</p>
+        <p class="sub" style="margin:0 0 12px">${wn > 12 ? 'Plan finished' : `Week ${wn} of 12 · ${esc(phaseOf(wn)[2])}`}${race != null ? ` · ${race >= 0 ? race + ' days to your race' : 'race day passed'}` : ''}</p>
+        ${wn > 12 ? `<div class="block" style="padding:14px 16px"><b>You finished the 12 weeks.</b><p class="sub" style="margin:4px 0 10px">Start a new block from week 1 with heavier starting weights, or keep training the same week while you decide.</p><button class="btn primary" data-a="again">Start a new 12 weeks</button></div>` : ''}
         <div class="sect">Your week</div><div class="block gpweek">${wk}</div>
         <div class="sect">12 weeks</div><div class="block gpweeks">${rows}</div>
         <div class="btns two"><button class="btn" data-a="start">Change start week</button><button class="btn" data-a="edit">Edit weekly plan</button></div>
-        <p class="hint">Weeks 4 and 8 are lighter on purpose: most HYROX injuries come from doing too much, too soon.</p>
+        <p class="hint">Weeks 4, 8 and 12 are lighter on purpose: when you start a plan workout in those weeks, the app offers a version with 2 sets per lift and shorter runs. Missing equipment from "About your training" is swapped the same way. You always see the changes first and can pick the full workout.</p>
       </div></section>`);
     layer.appendChild(scr);
     const unback = pushBack(() => close()); const close = () => { unback(); scr.remove(); };
     scr.addEventListener('click', async e => {
       const b = e.target.closest('[data-a],[data-gwk]'); if (!b) return; tap();
-      if (b.dataset.gwk) { const w = Coach.byId(b.dataset.gwk); if (w) Coach.openDetail(w); return; }
+      if (b.dataset.gwk) { const w = Coach.byId(b.dataset.gwk); if (w) startAdapted(w); return; }
       if (b.dataset.a === 'close') return close();
       if (b.dataset.a === 'edit') { close(); return openPlanEditor(); }
+      if (b.dataset.a === 'again') { S.hxStart = dkey(mondayOf(new Date())); saveSettings(); close(); openPlan(); if (currentTab === 'g-home') render(); return; }
       if (b.dataset.a === 'start') {
         const v = await promptText('Which week are you in now?', { placeholder: '1 to 12', ok: 'Save', type: 'number' }); const n = parseInt(v, 10);
         if (!(n >= 1 && n <= 12)) return;
         S.hxStart = dkey(addDays(mondayOf(new Date()), -(n - 1) * 7)); saveSettings(); close(); openPlan(); if (currentTab === 'g-home') render();
       }
     });
+  }
+
+  /* ---------- This week's version of a plan workout ----------
+     Lighter weeks (4 and 8) and the test week (12): 2 sets per lift, one round less, runs cut by a third.
+     Missing equipment (from "About your training"): the station is swapped for a move your gym can do.
+     Returns the changed copy and a plain list of what changed, shown before you start (you can still pick the full version). */
+  const SWAPS = [
+    ['Sled', /^Sled Push$/i, ['Walking Lunge', 'Barbell Reverse Lunge'], { reps: 20 }, 'no sled'],
+    ['Sled', /^Sled Pull$/i, ['Barbell Row', 'Chest-Supported Row'], { reps: 12 }, 'no sled'],
+    ['Wall ball', /^Wall Ball$/i, ['Dumbbell Thruster', 'Barbell Thruster'], {}, 'no wall ball'],
+    ['Sandbag', /^Sandbag Walking Lunge$/i, ['Walking Lunge'], {}, 'no sandbag: hold dumbbells'],
+  ];
+  function adapt(w) {
+    if (!w || !/^hx-/.test(w.id || '')) return { w, changes: [] };
+    const out = clone(w), changes = [], wn = weekNo(), ph = phaseOf(Math.min(wn, 12)), light = /Lighter|Test/.test(ph[2]);
+    const eq = S.hx && Array.isArray(S.hx.eq) && S.gymOnboard ? new Set(S.hx.eq) : null;
+    const known = n => !Moves.isKnown || Moves.isKnown(n);
+    const swapItem = it => {
+      if (!eq) return;
+      const sw = SWAPS.find(([need, re]) => !eq.has(need) && re.test(it.name || '')); if (!sw) return;
+      const to = sw[2].find(known); if (!to) return;
+      changes.push(`${it.name} → ${to} (${sw[4]})`); it.name = to; if (sw[3].reps && !it.time) it.reps = sw[3].reps;
+    };
+    out.blocks.forEach(b => {
+      if (light) {
+        // A single block's rounds are its sets; supersets and circuits lose one round.
+        if (b.kind === 'single') { if ((b.rounds || 0) > 2 && !/run|stride/i.test(b.items[0].name || '')) b.rounds = 2; }
+        else if ((b.rounds || 0) > 1) b.rounds -= 1;
+        b.items.forEach(it => { if (/run/i.test(it.name || '') && it.time > 300) it.time = Math.round(it.time * 2 / 3 / 60) * 60; });
+      }
+      b.items.forEach(swapItem);
+    });
+    if (light) changes.unshift(`${ph[2]} (week ${Math.min(wn, 12)}): 2 sets per lift, one round less, runs about a third shorter`);
+    return { w: out, changes };
+  }
+  async function startAdapted(w) {
+    const ad = adapt(w);
+    if (!ad.changes.length) return Coach.openDetail(w);
+    const v = await confirmBox("This week's version", ad.changes.join('\n'), [{ label: "Use this week's version", cls: 'primary', value: 'ad' }, { label: 'Use the full workout', cls: 'ghost', value: 'full' }]);
+    if (!v) return;
+    return Coach.openDetail(v === 'ad' ? ad.w : w);
   }
 
   /* ---------- the dock's Start button: today's session, or a choice ---------- */
@@ -175,9 +250,10 @@ const Rep = (() => {
     const scr = el(`<section class="screen gonb" role="dialog" aria-label="Set up RepRise"><div class="page">
       <div class="gonbhero" aria-hidden="true"><img class="gonbmark" src="brand/reprise-mark.png" alt=""><span class="gonbart">${(() => { const i3 = Ex3D.idFor('Squat'); return i3 ? Ex3D.posterHtml(i3) : ''; })()}</span></div>
       <div id="o1" ${force ? 'hidden' : ''}><h1>Welcome to RepRise</h1><p class="sub">Your workouts, plan and progress in one place, with 3D exercise demos.</p>
-        <button class="gbig" data-o="restore">${ic('download')}<span><b>Restore my Vyora backup</b><small>Brings your plan, workouts, history, body weight and steps. Money and Life stay in Vyora.</small></span></button>
-        <button class="gbig ghost" data-o="fresh">${ic('plus')}<span><b>Start fresh</b><small>Your HYROX 5-day plan is ready to go.</small></span></button></div>
-      <div id="o2" ${force ? '' : 'hidden'}><h1>About your training</h1><p class="sub">This tunes your plan. You can change it any time in Profile.</p>
+        <button class="gbig" data-o="fresh">${ic('plus')}<span><b>Start fresh</b><small>Your HYROX 5-day plan is ready to go.</small></span></button>
+        <button class="gbig ghost" data-o="restore">${ic('download')}<span><b>Import from Vyora</b><small>Have a Vyora backup file? Bring in your plan, workouts, history, body weight and steps. Money and Life stay in Vyora.</small></span></button>
+        <p class="hint" id="orestmsg" aria-live="polite"></p></div>
+      <div id="o2" ${force ? '' : 'hidden'}><h1>About your training</h1><p class="sub">Missing equipment is swapped in your plan workouts, and you see each change before you start. Race date and 5 km time are for the countdown and your notes; they don't change the workouts. Edit any time in Profile.</p>
         <label class="gfld"><span>Race date (optional)</span><input type="date" id="orace" value="${esc(race)}"></label>
         <div class="gfld"><span>Your 5 km time now</span><div class="gchips" data-grp="five">${['Under 25 min', '25–30 min', 'Over 30 min', 'Don\'t know'].map(x => `<button data-v="${esc(x)}" class="${five === x ? 'on' : ''}" aria-pressed="${five === x}">${esc(x)}</button>`).join('')}</div></div>
         <div class="gfld"><span>What your gym has</span><div class="gchips" data-grp="eq">${['Sled', 'Wall ball', 'Sandbag', 'SkiErg', 'Rower', 'Air bike'].map(x => `<button data-v="${x}" class="${eq.has(x) ? 'on' : ''}" aria-pressed="${eq.has(x)}">${x}</button>`).join('')}</div></div>
@@ -185,7 +261,7 @@ const Rep = (() => {
         <button class="btn primary big" data-o="done">${ic('check')}Done</button></div>
     </div></section>`);
     layer.appendChild(scr);
-    const swapHint = () => { const miss = ['SkiErg', 'Rower'].filter(x => !eq.has(x)); $('#oswap', scr).textContent = miss.length ? `No ${miss.join(' or ')}? Your plan uses gym swaps for ${miss.length > 1 ? 'those stations' : 'that station'}. Try the real machine 2–3 times before a race.` : ''; };
+    const swapHint = () => { const miss = ['Sled', 'Wall ball', 'Sandbag'].filter(x => !eq.has(x)); $('#oswap', scr).textContent = miss.length ? `Not ticked: ${miss.join(', ')}. Those stations get a gym swap in your plan workouts. Try the real equipment 2–3 times before a race.` : 'Your plan workouts use the real stations.'; };
     swapHint();
     const finish = () => {
       S.hx = { race: $('#orace', scr).value || '', five, eq: [...eq] }; S.gymOnboard = 1; S.onboarded = true; hxStart(); saveSettings();
@@ -198,7 +274,14 @@ const Rep = (() => {
         else { eq.has(v) ? eq.delete(v) : eq.add(v); c.classList.toggle('on', eq.has(v)); c.setAttribute('aria-pressed', String(eq.has(v))); swapHint(); }
         return; }
       const b = e.target.closest('[data-o]'); if (!b) return; tap();
-      if (b.dataset.o === 'restore') { S.gymOnboard = 1; S.onboarded = true; saveSettings(); importBackup(); $('#o1', scr).hidden = true; $('#o2', scr).hidden = false; return; }
+      if (b.dataset.o === 'restore') {
+        const msg = $('#orestmsg', scr); msg.textContent = '';
+        const r = await importBackup();
+        if (r !== 'ok') { msg.textContent = r === 'cancel' ? 'No file picked. Choose your backup again, or start fresh.' : 'That backup could not be restored. Nothing was changed. Try another file, or start fresh.'; return; }
+        S.onboarded = true; saveSettings();
+        eq = new Set((S.hx && S.hx.eq) || []); five = (S.hx && S.hx.five) || five; race = (S.hx && S.hx.race) || race;
+        $('#o1', scr).hidden = true; $('#o2', scr).hidden = false; return;
+      }
       if (b.dataset.o === 'fresh') { $('#o1', scr).hidden = true; $('#o2', scr).hidden = false; return; }
       if (b.dataset.o === 'done') finish();
     });
@@ -206,6 +289,7 @@ const Rep = (() => {
 
   /* ---------- Profile: gym extras on top of Settings ---------- */
   function after(tab) {
+    if (tab === 'progress') { const pg = $('#view .page'); if (pg && !$('.rprog', pg)) { const h = pg.querySelector('h1, .ptitle'); (h ? h : pg.firstElementChild || pg).insertAdjacentHTML(h ? 'afterend' : 'beforebegin', progressTop()); } return; }
     if (tab !== 'settings') return;
     const pg = $('#view .page'); if (!pg || $('.gprof', pg)) return;
     const st = computeStats();
@@ -232,7 +316,7 @@ const Rep = (() => {
     if (d.tab) return go(d.tab);
     if (d.gday) { pick = d.gday === dkey(new Date()) ? null : d.gday; return rerenderKeepScroll(); }
     if (d.gopen || d.gstartday) { const it = itemOf(new Date((d.gopen || d.gstartday) + 'T00:00:00')); return startPlanItem(it); }
-    if (d.grun) return Route.start('run', { hyrox: d.grun === 'hyrox' });
+    if (d.grun) return Route.start('run', { hyrox: d.grun === 'hyrox', planRef: d.gref || null, planName: d.gname || null });
     if (t.hasAttribute('data-gyoga')) return Yoga.openPicker();
     if (t.hasAttribute('data-gplan')) return openPlan();
     if (t.hasAttribute('data-geditplan')) return openPlanEditor();
@@ -241,5 +325,5 @@ const Rep = (() => {
     if (t.hasAttribute('data-gmore')) { lib.n += 40; return Ex3D.ready().then(drawLib); }
   });
 
-  return { on: true, render, after, start, onboard, openPlan };
+  return { on: true, render, after, start, onboard, openPlan, adapt, startAdapted };
 })();

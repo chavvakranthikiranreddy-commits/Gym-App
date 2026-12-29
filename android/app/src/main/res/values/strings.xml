@@ -5,8 +5,8 @@
     <string name="package_name">com.reprise.app</string>
     <string name="custom_url_scheme">com.reprise.app</string>
     <string name="widget_name">RepRise</string>
-    <string name="life_widget_name">Vyora · Life</string>
-    <string name="today_widget_name">Vyora · Today</string>
+    <string name="life_widget_name">RepRise</string>
+    <string name="today_widget_name">RepRise · Today</string>
     <string name="today_widget_desc">Next workout, steps and what\'s next, with quick Start, Expense and Water</string>
     <string name="sc_expense">Add expense</string>
     <string name="sc_water">Log water</string>

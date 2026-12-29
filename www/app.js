@@ -232,7 +232,7 @@ if (!S.v55) { S.v55 = 1; S.theme = 'light'; if (String(S.accent).toUpperCase() =
 // 7.0 Prism Flow: one cobalt colour for actions everywhere (sections are told apart by the dock and headings).
 const PRISM = '#3F51D9';
 // One source for the version: the installed APK reports its own (e.g. 7.0.23); the web preview uses this.
-const APP_VERSION = '8.3';
+const APP_VERSION = GYM ? '1.1' : '8.3'; // RepRise has its own version numbers
 let appBuild = null;
 const SECTION_COLORS = {}, SECTION_INK = {}, SECTION_TEXT = {};
 const curAccent = () => S.accent || PRISM;
@@ -247,6 +247,7 @@ const reduceMotion = () => S.motion === 'reduce' || matchMedia('(prefers-reduced
 // 8.0 Glow: smoky dark glass over soft coloured light becomes the new look once (Light and Dark stay in Settings).
 if (!S.v80) { S.v80 = 1; S.theme = 'glow'; saveSettings(); }
 // RepRise starts light, like its design; Glow and Dark stay in Settings.
+if (GYM && S.theme === 'glow') { S.theme = 'dark'; saveSettings(); }
 if (GYM && !S.gymInit) { S.gymInit = 1; S.theme = 'light'; S.accent = '#16171B'; saveSettings(); }
 const isGlow = () => S.theme === 'glow';
 const isDark = () => (S.theme === 'system' ? matchMedia('(prefers-color-scheme: dark)').matches : S.theme !== 'light');
@@ -345,12 +346,13 @@ function applyTheme() {
   const light = !isDark();
   root.dataset.theme = light ? 'light' : 'dark';
   root.dataset.glow = isGlow() ? '1' : '';
+  window.__appReduce = S.motion === 'reduce';
   root.classList.toggle('rm', reduceMotion());
   // Cobalt is too dark on the dark canvas, so dark mode uses the light cobalt with dark text on filled buttons.
   let acc = curAccent(); root.dataset.mode = S.mode || 'home';
   root.dataset.gym = GYM ? '1' : '';
-  // RepRise: near-black actions on light, the logo's gold on dark (unless you picked your own colour).
-  if (GYM && (acc.toUpperCase() === PRISM || acc.toUpperCase() === '#16171B')) acc = light ? '#16171B' : '#CBA663';
+  // RepRise: the brand blue in both themes (unless you picked your own colour in Appearance).
+  if (GYM && (acc.toUpperCase() === PRISM || acc.toUpperCase() === '#16171B')) acc = light ? '#1F5EFF' : '#2F6BFF';
   if (isGlow() && acc.toUpperCase() === PRISM) acc = '#E4E6F2'; // Glow: soft silver light, like the Vyora mark
   else if (!light && acc.toUpperCase() === PRISM) acc = '#B5BFFF';
   const rgb = hexRgb(acc); const [r, g, b] = rgb;
@@ -366,7 +368,7 @@ function applyTheme() {
   root.style.setProperty('--accent-line', `rgba(${r},${g},${b},.35)`);
   root.style.setProperty('--accent-glow', `rgba(${r},${g},${b},${light ? .07 : .2})`); // soft, diffuse: under 0.08 in light mode
   PHASE.stopwatch = S.accent; PHASE.done = S.accent;
-  const meta = $('meta[name="theme-color"]'); if (meta) meta.content = light ? '#F4F6FC' : isGlow() ? '#08090D' : '#101526';
+  const meta = $('meta[name="theme-color"]'); if (meta) meta.content = GYM ? (light ? '#F3F6FB' : '#0A1020') : light ? '#F4F6FC' : isGlow() ? '#08090D' : '#101526';
   try { const SB = Cap && Cap.Plugins && Cap.Plugins.SystemBars; if (isNative && SB) SB.setStyle({ style: light ? 'LIGHT' : 'DARK' }).catch(() => {}); } catch (e) { /* ignore */ }
 }
 applyTheme();
@@ -1170,7 +1172,7 @@ const scrollMem = {};
 function renderTabs() {
   const d = isSettingsTab(currentTab) && !GYM ? '' : destOf(currentTab);
   const DD = DESTS.filter(modOn); const half = Math.ceil(DD.length / 2);
-  $('#tabs').innerHTML = `<div class="dock n${DD.length}" role="tablist" aria-label="Main sections">${DD.map((x, i) => `${i === half ? (GYM ? `<button class="dkplus dkgo" data-gstart aria-label="Start today's workout">${ic('play')}</button>` : `<button class="dkplus" data-plus aria-label="Add something">${ic('plus')}</button>`) : ''}<button class="dk ${x.id === d ? 'on' : ''}" data-dest="${x.id}" role="tab" aria-selected="${x.id === d}"><span class="dki">${ic(x.icon)}</span><span class="dkl">${x.label}</span></button>`).join('')}<span class="dkpill" aria-hidden="true"></span></div>`;
+  $('#tabs').innerHTML = `<div class="dock n${DD.length}" role="tablist" aria-label="Main sections">${DD.map((x, i) => `${i === half ? (GYM ? '' : `<button class="dkplus" data-plus aria-label="Add something">${ic('plus')}</button>`) : ''}<button class="dk ${x.id === d ? 'on' : ''}" data-dest="${x.id}" role="tab" aria-selected="${x.id === d}"><span class="dki">${ic(x.icon)}</span><span class="dkl">${x.label}</span></button>`).join('')}<span class="dkpill" aria-hidden="true"></span></div>`;
   const ctx = $('#ctx'), list = !isSettingsTab(currentTab) && CTX[destOf(currentTab)];
   if (ctx) {
     ctx.hidden = !list;
@@ -1252,7 +1254,7 @@ function render() {
   if (GYM && typeof Rep !== 'undefined') Rep.after(currentTab);
 }
 // Page header: brand on the left, search and profile/settings on the right. (Kept as "modebar" for older code.)
-const modebar = el(`<header id="modebar" class="phead">${GYM ? '<span class="brand rr" aria-label="RepRise"><img src="brand/reprise-mark.png" alt="" width="26" height="26">RepRise</span>' : `<span class="brand" aria-label="${APP_NAME}">VYORA</span>`}<div class="ph-r"><button class="mbtn" data-mb="search" aria-label="Search">${ic('search')}</button><button class="mbtn" data-mb="settings" aria-label="Settings">${ic('gear')}</button></div></header>`);
+const modebar = el(`<header id="modebar" class="phead">${GYM ? '<span class="brand rr" aria-label="RepRise"><i class="rrmark" aria-hidden="true"></i>RepRise</span>' : `<span class="brand" aria-label="${APP_NAME}">VYORA</span>`}<div class="ph-r"><button class="mbtn" data-mb="search" aria-label="Search">${ic('search')}</button><button class="mbtn" data-mb="settings" aria-label="Settings">${ic('gear')}</button></div></header>`);
 $('#app').insertBefore(modebar, $('#view'));
 $('#app').insertBefore(el('<nav id="ctx" aria-label="Sections"></nav>'), $('#view'));
 $('#app').insertBefore(el('<div id="ctxact" hidden></div>'), $('#tabs'));
@@ -1354,6 +1356,8 @@ function viewHome() {
 }
 
 /* ---------- Outdoor walk / run with GPS ---------- */
+// Today's planned session (first item of today's plan day), or null on a rest day.
+function planToday() { const day = plan && plan[new Date().getDay()]; return day && !day.rest && day.items && day.items[0] ? day.items[0] : null; }
 const Route = (() => {
   let timer = null, scr = null;
   const km = m => (m / 1000).toFixed(2);
@@ -1404,26 +1408,37 @@ const Route = (() => {
   // HYROX stations in race order, for the "next station" prompt on compromised runs.
   const STATIONS = ['SkiErg (or band pulldowns)', 'Sled push', 'Sled pull', 'Burpee broad jumps', 'Row (or kettlebell swings)', 'Farmer carry', 'Sandbag lunges', 'Wall balls'];
   let hyrox = false;
+  // The live run's own details (kind, laps, HYROX station, planned session) live here, not in the screen,
+  // so minimising, reopening or the app restarting never loses them. Cleared only once the route is saved or discarded.
+  const SESS = 'routesession';
+  const sess = () => DB.get(SESS, null);
+  const saveSess = x => DB.set(SESS, x);
   async function start(kind, opts = {}) {
     hyrox = !!opts.hyrox;
     if (!P.Place) { toast('GPS walks work in the installed app'); return; }
     let st = await P.Place.status();
     if (!st.granted) { st = await P.Place.requestPermission(); if (!st.granted) { toast(`Location is needed to track the route. Allow it in phone Settings → Apps → ${APP_NAME}.`); return; } }
-    if (!st.routeRunning) { try { await P.Place.startRoute({ kind }); } catch (e) { toast(String(e.message || e)); return; } }
+    if (!st.routeRunning) {
+      try { await P.Place.startRoute({ kind }); } catch (e) { toast(String(e.message || e)); return; }
+      saveSess({ kind, hyrox, laps: [], planRef: opts.planRef || null, planName: opts.planName || null, start: Date.now() });
+    }
     open(kind);
   }
   function open(kind) {
     if (scr) return;
+    const ss = sess() || { kind, hyrox, laps: [] };
+    kind = ss.kind || kind; hyrox = !!ss.hyrox;
     scr = el(`<section class="screen routescr live"><div class="rmapbox" id="rmapbox"><div class="rfallback" id="rmap">${pathSvg([])}</div></div>
       <div class="rtop"><button class="round-btn" data-a="min" aria-label="Minimise">${ic('chevL')}</button><b>${kind === 'run' ? 'Outdoor run' : 'Outdoor walk'}</b><button class="round-btn" data-a="centre" aria-label="Centre on me">${ic('locate')}</button></div>
       <div class="rpanel"><p class="rmsg" id="rmsg">Finding your location. Head outdoors for a clearer signal.</p>
         <div class="rbig"><div><b id="rkm">0.00</b><span>KILOMETRES</span></div><div><small>TIME</small><b id="rtime">0:00</b></div><div><small>AVG PACE /KM</small><b id="rpace">–</b></div></div>
         <p class="rcurp">Current pace <b id="rcur">–</b> /km · pace counts only moving time</p>
-        <div class="rlap" id="rlap" aria-live="polite">${hyrox ? `HYROX run · tap <b>Lap</b> at each station. First: ${esc(STATIONS[0])}` : 'Tap <b>Lap</b> to time each part of your run'}</div>
+        <div class="rlap" id="rlap" aria-live="polite">${lapText(ss.laps || [])}</div>
         <div class="btns three"><button class="btn ghost" data-a="discard">Discard</button><button class="btn" data-a="lap">${ic('flag')}Lap</button><button class="btn primary" data-a="stop">${ic('check')}Finish</button></div></div></section>`);
     layer.appendChild(scr);
     let map = null, line = null, dot = null, follow = true;
-    const laps = []; let lastX = { dist: 0, start: Date.now() };
+    const laps = (ss.laps || []).slice(); let lastX = { dist: 0, start: ss.start || Date.now() };
+    let finishing = false;
     setTimeout(async () => {
       await loadLeaflet(); if (!scr) return;
       map = mkMap($('#rmapbox', scr));
@@ -1464,24 +1479,64 @@ const Route = (() => {
         const now = Date.now(), prev = laps[laps.length - 1] || { at: lastX.start || now, d: 0 };
         const lap = { at: now, d: lastX.dist || 0, secs: Math.round((now - prev.at) / 1000), m: Math.round((lastX.dist || 0) - prev.d) };
         laps.push(lap); buzz(80);
+        const s2 = sess(); if (s2) { s2.laps = laps; saveSess(s2); }
         const next = hyrox ? STATIONS[laps.length % STATIONS.length] : '';
-        $('#rlap', scr).innerHTML = `Lap ${laps.length} · ${km(lap.m)} km · <b>${fmt(lap.secs)}</b>${next ? `<br>Next: <b>${esc(next)}</b>` : ''}`;
+        $('#rlap', scr).innerHTML = lapText(laps);
         say(`Lap ${laps.length}. ${Math.floor(lap.secs / 60)} minutes ${lap.secs % 60} seconds${next ? `. Next, ${next}` : ''}`);
         return;
       }
       if (b.dataset.a === 'centre') { follow = true; const ll = dot && dot.getLatLng(); if (map && ll) map.setView(ll, 17); return; }
-      if (b.dataset.a === 'discard') { if (await confirmBox('Discard this walk?', 'The route is not saved.', [{ label: 'Discard walk', cls: 'danger', value: 1 }, { label: 'Keep tracking', cls: 'ghost', value: 0 }])) { try { await P.Place.stopRoute(); } catch (e2) { /* ignore */ } close(); paintCtxAction(); } return; }
+      if (b.dataset.a === 'discard') { if (await confirmBox('Discard this walk?', 'The route is not saved.', [{ label: 'Discard walk', cls: 'danger', value: 1 }, { label: 'Keep tracking', cls: 'ghost', value: 0 }])) { try { await P.Place.stopRoute(); DB.del(SESS); } catch (e2) { /* ignore */ } close(); paintCtxAction(); } return; }
       if (b.dataset.a === 'stop') {
-        const r = await P.Place.stopRoute(); const x = JSON.parse(r.route || '{}'); close();
+        if (finishing) return; finishing = true; b.disabled = true;
+        let r; try { r = await P.Place.stopRoute(); } catch (e2) { finishing = false; b.disabled = false; toast('Could not stop tracking. Try again.'); return; }
+        const x = JSON.parse(r.route || '{}'); const ss2 = sess() || {}; close();
         const secs = x.secs || Math.round((Date.now() - x.start) / 1000);
-        if (!(x.dist > 20)) { toast('Too short to save. Walk at least 20 m with GPS on.'); return; }
+        if (!(x.dist > 20)) { DB.del(SESS); toast('Too short to save. Walk at least 20 m with GPS on.'); return; }
         const all = x.pts || [];
         const pts = all.filter((p, i, a) => i === a.length - 1 || i % Math.max(1, Math.ceil(a.length / 400)) === 0);
         const mv = moveStats(all).moving || secs;
         const entry = { id: uid(), date: dkey(new Date(x.start)), at: x.start, title: `${x.kind === 'run' ? 'Run' : 'Walk'} · ${km(x.dist)} km`, kind: 'route', rkind: x.kind, dur: secs, moving: mv, dist: x.dist, route: pts, splits: splits(all), laps: laps.map(l => ({ secs: l.secs, m: l.m })), hyrox: hyrox || undefined, notes: pace(x.dist, mv) };
-        log.push(entry); saveLog(); rerenderKeepScroll(); view(entry.id);
+        if (ss2.planRef) { entry.wk = ss2.planRef; entry.planName = ss2.planName; if (planHasMore(ss2.planRef)) entry.part = 'run'; }
+        if (ss2.kind && !x.kind) entry.rkind = ss2.kind;
+        return commitRoute(entry);
       }
     });
+  }
+  // Keep the finished route as a draft until the history write succeeds; show Retry and Share if it doesn't.
+  function commitRoute(entry) {
+    DB.set('routedraft', entry);
+    log.push(entry);
+    if (saveLog() === false) {
+      log.pop();
+      const s = sheet(`<h2>Run not saved yet</h2><p class="sub">Your phone couldn't save it, usually because storage is full. Nothing is lost: it stays here until it saves. Free some space and tap Retry, or share it as a file.</p>
+        <div class="btns"><button class="btn primary" data-a="retry">Retry</button><button class="btn ghost" data-a="share">Share as file</button></div>`);
+      s.el.addEventListener('click', async e => {
+        const b = e.target.closest('[data-a]'); if (!b) return;
+        if (b.dataset.a === 'retry') { s.close(); return commitRoute(entry); }
+        if (b.dataset.a === 'share') { try { const f = await P.Filesystem.writeFile({ path: `run-${entry.date}.json`, data: JSON.stringify(entry), directory: 'CACHE', encoding: 'utf8' }); await P.Share.share({ title: 'Unsaved run', files: [f.uri] }); } catch (e2) { toast('Sharing is not available here'); } }
+      });
+      return false;
+    }
+    DB.del('routedraft'); DB.del(SESS);
+    rerenderKeepScroll(); view(entry.id);
+    offerPlanLink(entry);
+    return true;
+  }
+  // A run started outside the plan on a planned run day: ask (once) whether it counts for that session.
+  async function offerPlanLink(entry) {
+    if (entry.wk || entry.rkind !== 'run' || typeof planToday !== 'function') return;
+    const it = planToday(); if (!it || !/run/i.test(it.name || '') || log.some(x => x.date === entry.date && x !== entry && (x.wk === it.ref || x.title === it.name))) return;
+    const v = await confirmBox('Count this for today\'s plan?', `Today's plan: ${it.name}.`, [{ label: 'Yes, link it', cls: 'primary', value: 1 }, { label: 'No, keep it separate', cls: 'ghost', value: 0 }]);
+    if (!v) return;
+    entry.wk = it.ref; entry.planName = it.name; if (planHasMore(it.ref)) entry.part = 'run'; saveLog(); rerenderKeepScroll();
+  }
+  // True when the planned session has more than running in it (e.g. Easy run + core), so a GPS run alone is part of it.
+  function planHasMore(ref) { const w = typeof Coach !== 'undefined' && Coach.byId ? Coach.byId(ref) : null; return !!(w && w.blocks.some(bl => bl.items.some(it => !/run|jog|walk/i.test(it.name || '')))); }
+  function lapText(laps) {
+    if (!laps.length) return hyrox ? `HYROX run · tap <b>Lap</b> at each station. First: ${esc(STATIONS[0])}` : 'Tap <b>Lap</b> to time each part of your run';
+    const lap = laps[laps.length - 1]; const next = hyrox ? STATIONS[laps.length % STATIONS.length] : '';
+    return `Lap ${laps.length} · ${km(lap.m)} km · <b>${fmt(lap.secs)}</b>${next ? `<br>Next: <b>${esc(next)}</b>` : ''}`;
   }
   /* Recap: map of the route, km, time, pace and per-km splits. */
   function view(id) {
@@ -1511,8 +1566,15 @@ const Route = (() => {
       map.fitBounds(pl.getBounds(), { padding: [24, 24] });
     }, 80);
   }
-  async function resumeIfRunning() { try { if (P.Place) { const st = await P.Place.status(); if (st.routeRunning) open('walk'); } } catch (e) { /* ignore */ } }
-  return { start, open, view, pathSvg, resumeIfRunning };
+  async function resumeIfRunning() {
+    try {
+      if (P.Place) { const st = await P.Place.status(); if (st.routeRunning) { const ss = sess(); return open(ss && ss.kind || 'walk'); } }
+      // A finished route that couldn't be saved last time: save it now.
+      const d = DB.get('routedraft', null);
+      if (d && !log.some(x => x.id === d.id)) commitRoute(d); else if (d) DB.del('routedraft');
+    } catch (e) { /* ignore */ }
+  }
+  return { start, open, view, pathSvg, resumeIfRunning, commitRoute };
 })();
 function routesHtml() {
   const rs = log.filter(x => x.kind === 'route').sort((a, b) => b.at - a.at).slice(0, 5);
@@ -2144,7 +2206,7 @@ function startPlanItem(it) {
   if (!it) return;
   if (it.type === 'timer') { const t = findTimer(it.ref); if (!t) { toast('That timer was deleted. Edit your plan.'); return; } return startTimer(t); }
   if (it.type === 'gym') return openGym({ title: it.name });
-  if (it.type === 'wk') { const w = Coach.byId(it.ref); if (!w) { toast('That workout was deleted. Edit your plan.'); return; } return Coach.openDetail(w); }
+  if (it.type === 'wk') { const w = Coach.byId(it.ref); if (!w) { toast('That workout was deleted. Edit your plan.'); return; } return GYM && typeof Rep !== 'undefined' && Rep.startAdapted ? Rep.startAdapted(w) : Coach.openDetail(w); }
   if (it.type === 'prog') { if (!Program.sessionInfo(it.key)) { toast('This program has ended. Edit your plan.'); return; } return openGym({ progKey: it.key }); }
   openEntry(null, { title: it.name, cat: 'Other', date: dkey(new Date()) });
 }
@@ -3345,18 +3407,19 @@ async function featureCheck() {
   const notif = P.LocalNotifications ? await safe(async () => (await P.LocalNotifications.checkPermissions()).display === 'granted') : null;
   out.push(row(notif, 'Notifications', 'Allowed', P.LocalNotifications ? `Off. Allow notifications for ${APP_NAME} in phone Settings → Apps → ${APP_NAME}.` : 'Not available here.'));
   const lock = P.AppLock ? await safe(async () => !!(await P.AppLock.available()).available) : null;
-  out.push(row(lock, 'Fingerprint / screen lock', 'Ready for Money, Journal and Documents', P.AppLock ? 'Your phone has no screen lock. Set one in phone Settings → Security.' : 'Missing from this build.'));
-  const vault = P.Vault ? await safe(async () => !!(await P.Vault.available()).available) : null;
-  out.push(row(vault, 'Secure storage (encryption)', 'Money, journal and document details are encrypted', P.Vault ? 'The phone\'s secure keystore isn\'t working.' : 'Missing from this build.'));
-  let alarm = null, alarmFix = 'Missing from this build.';
+  out.push(row(lock, 'Fingerprint / screen lock', GYM ? 'Ready for app lock' : 'Ready for Money, Journal and Documents', P.AppLock ? 'Your phone has no screen lock. Set one in phone Settings → Security.' : 'Missing from this build.'));
+  if (!GYM) { const vault = P.Vault ? await safe(async () => !!(await P.Vault.available()).available) : null;
+  out.push(row(vault, 'Secure storage (encryption)', 'Money, journal and document details are encrypted', P.Vault ? 'The phone\'s secure keystore isn\'t working.' : 'Missing from this build.')); }
+  if (!GYM) { let alarm = null, alarmFix = 'Missing from this build.';
   if (P.Alarm) { const p = await safe(() => P.Alarm.permissions()); alarm = !!(p && p.exact && p.fullScreen); alarmFix = !p ? 'Alarm part didn\'t respond.' : !p.exact ? `Allow "Alarms & reminders" for ${APP_NAME} (Clock tab shows a button).` : 'Allow full-screen alerts so alarms show over the lock screen.'; }
   out.push(row(alarm, 'Alarm clock', 'Can ring on time over the lock screen', alarmFix));
-  out.push(row(P.Ocr ? true : null, 'Screenshot reader', 'Connected. The first scan may wait while Google Play services downloads it', 'Missing from this build.'));
+  }
+  out.push(row(P.Ocr ? true : null, GYM ? 'Workout plan reader' : 'Screenshot reader', 'Connected. The first scan may wait while Google Play services downloads it', 'Missing from this build.'));
   out.push(row(P.Steps ? !!STP.avail : null, 'Step counter', STP.enabled ? 'Counting' : 'Available. Turn it on from Today', 'No step sensor or the step part is missing.'));
-  out.push(row(P.Speech ? true : null, 'Voice add', 'Uses your phone\'s speech-to-text', 'Missing from this build.'));
+  if (!GYM) out.push(row(P.Speech ? true : null, 'Voice add', 'Uses your phone\'s speech-to-text', 'Missing from this build.'));
   out.push(row(P.TextToSpeech ? true : null, 'Voice coaching', 'Counts reps and reads your briefing', 'Missing from this build.'));
   out.push(row(P.Widget ? true : null, 'Home-screen widgets', `Long-press the home screen → Widgets → ${APP_NAME}`, 'Missing from this build.'));
-  out.push(row(P.Filesystem ? true : null, 'Photo storage', 'Progress, journal and document photos are saved on the phone', 'Missing from this build.'));
+  out.push(row(P.Filesystem ? true : null, 'Photo storage', GYM ? 'Progress photos are saved on the phone' : 'Progress, journal and document photos are saved on the phone', 'Missing from this build.'));
   const box = $('#fcl', s.el); if (box) box.innerHTML = out.join('');
   s.el.addEventListener('click', async e => {
     if (!e.target.closest('[data-a="ntest"]')) return;
@@ -3479,35 +3542,63 @@ async function writeBackup(opts, pw) {
     toast('Backup failed: ' + (e && e.message ? e.message : 'unknown error'));
   }
 }
+// Resolves 'ok' (restored), 'cancel' (no file, or you said no) or 'fail' (unreadable, damaged, or couldn't save).
 function importBackup() {
-  const inp = document.createElement('input');
-  inp.type = 'file'; inp.accept = '*/*';
-  inp.onchange = () => {
-    const f = inp.files && inp.files[0]; if (!f) return;
-    const rd = new FileReader();
-    rd.onload = () => restoreFromText(String(rd.result));
-    rd.onerror = () => toast('That file couldn\'t be read. Pick the backup file again.');
-    rd.readAsText(f);
-  };
-  document.body.appendChild(inp); inp.click(); setTimeout(() => inp.remove(), 60000);
+  return new Promise(resolve => {
+    const inp = document.createElement('input');
+    inp.type = 'file'; inp.accept = '*/*';
+    let settled = false; const end = r => { if (!settled) { settled = true; inp.remove(); resolve(r); } };
+    inp.addEventListener('cancel', () => end('cancel'));
+    // Older WebViews don't fire "cancel": treat coming back to the app with no file as a cancel.
+    const onFocus = () => setTimeout(() => { if (!inp.files || !inp.files.length) end('cancel'); }, 1200);
+    window.addEventListener('focus', onFocus, { once: true });
+    inp.onchange = () => {
+      const f = inp.files && inp.files[0]; if (!f) return end('cancel');
+      if (f.size > 400e6) { toast(`That file is too big to be a ${APP_NAME} backup`); return end('fail'); }
+      const rd = new FileReader();
+      rd.onload = async () => { settled = true; inp.remove(); resolve(await restoreFromText(String(rd.result))); };
+      rd.onerror = () => { toast('That file couldn\'t be read. Pick the backup file again.'); end('fail'); };
+      rd.readAsText(f);
+    };
+    document.body.appendChild(inp); inp.click();
+  });
+}
+// Checks every record before anything changes. Returns a list of problems (empty = fine).
+function backupProblems(d) {
+  const P = [], isObj = x => x != null && typeof x === 'object' && !Array.isArray(x), isDay = x => typeof x === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(x);
+  const arr = (k, test, what) => { const a = d[k]; if (a == null) return; if (!Array.isArray(a)) return P.push(`${what} is not a list`); const bad = a.filter(x => !test(x)).length; if (bad) P.push(`${bad} damaged ${what}`); };
+  arr('log', x => isObj(x) && x.id != null && isDay(x.date) && (x.exercises == null || Array.isArray(x.exercises)) && (x.dur == null || Number.isFinite(+x.dur)), 'workout records');
+  arr('timers', x => isObj(x) && x.id != null, 'timers');
+  arr('body', x => isObj(x) && isDay(x.date) && Number.isFinite(+x.kg || +x.w || 0), 'weigh-ins');
+  arr('workouts', x => isObj(x) && x.id != null && Array.isArray(x.blocks) && x.blocks.every(b => isObj(b) && Array.isArray(b.items) && b.items.every(i => isObj(i) && typeof i.name === 'string')), 'saved workouts');
+  arr('customEx', x => typeof x === 'string' || isObj(x), 'custom exercises');
+  if (d.plan != null && (!isObj(d.plan) || !Object.entries(d.plan).every(([k, v]) => /^[0-6]$/.test(k) && (v == null || (isObj(v) && (v.items == null || Array.isArray(v.items)))))) ) P.push('the weekly plan is damaged');
+  if (d.settings != null && !isObj(d.settings)) P.push('settings are damaged');
+  if (d.steps != null && (!isObj(d.steps) || !Object.entries(d.steps).every(([k, v]) => isDay(k) && Number.isFinite(+v) && +v >= 0))) P.push('step history is damaged');
+  if (d.health != null && !isObj(d.health)) P.push('health data is damaged');
+  if (d.program != null && !isObj(d.program)) P.push('the program is damaged');
+  if (d.files != null) { if (!isObj(d.files)) P.push('photos are damaged'); else { const bad = Object.keys(d.files).filter(p => !/^(ph:[\w-]+|(progress|journal|docs|photos)\/[\w.-]+)$/.test(p) || p.includes('..')).length; if (bad) P.push(`${bad} photo paths point outside the app's photo folders`); } }
+  return P;
 }
 const APP_IDS = ['vyora', 'muscle-money', 'kranthi-workouts'];
 async function restoreFromText(text) {
-  if (!text || text.length > 400e6) { toast(`That file is too big or empty to be a ${APP_NAME} backup`); return; }
+  if (!text || text.length > 400e6) { toast(`That file is too big or empty to be a ${APP_NAME} backup`); return 'fail'; }
   let data;
-  try { data = JSON.parse(text); } catch (e) { toast(`That file is not a ${APP_NAME} backup`); return; }
+  try { data = JSON.parse(text); } catch (e) { toast(`That file is not a ${APP_NAME} backup`); return 'fail'; }
   if (data && data.enc) {
-    const pw = await promptText('This backup is password-protected', { placeholder: 'Backup password', ok: 'Open', type: 'password' }); if (!pw) return;
-    try { data = JSON.parse(await decryptText(data, pw)); } catch (e) { toast('That password didn\'t open this backup. Check the password, or pick another backup file.'); return; }
+    const pw = await promptText('This backup is password-protected', { placeholder: 'Backup password', ok: 'Open', type: 'password' }); if (!pw) return 'cancel';
+    try { data = JSON.parse(await decryptText(data, pw)); } catch (e) { toast('That password didn\'t open this backup. Check the password, or pick another backup file.'); return 'fail'; }
   }
-  if (!data || !APP_IDS.includes(data.app)) { toast(`That file is not a ${APP_NAME} backup`); return; }
-  if ((data.version || 1) > BACKUP_VERSION) { toast(`This backup is from a newer version of ${APP_NAME}. Update the app first.`); return; }
+  if (!data || !APP_IDS.includes(data.app)) { toast(`That file is not a ${APP_NAME} backup`); return 'fail'; }
+  if ((data.version || 1) > BACKUP_VERSION) { toast(`This backup is from a newer version of ${APP_NAME}. Update the app first.`); return 'fail'; }
   // RepRise takes only the gym side of a Vyora backup: Money and Life stay in Vyora (no double reminders or alarms).
   if (GYM) { delete data.money; delete data.life; }
   const isArr = x => x == null || Array.isArray(x);
   const objOk = x => x == null || (typeof x === 'object' && !Array.isArray(x));
   if (!isArr(data.timers) || !isArr(data.log) || !isArr(data.body) || !objOk(data.money) || !objOk(data.life) || !objOk(data.health) || !objOk(data.steps)
-    || (data.money && !isArr(data.money.txns)) || (data.life && !isArr(data.life.notes))) { toast('This backup looks damaged, so nothing was changed'); return; }
+    || (data.money && !isArr(data.money.txns)) || (data.life && !isArr(data.life.notes))) { toast('This backup looks damaged, so nothing was changed'); return 'fail'; }
+  const probs = backupProblems(data);
+  if (probs.length) { await confirmBox('This backup is damaged', `Nothing was changed. Problems found: ${probs.join('; ')}.`, [{ label: 'OK', cls: 'primary', value: 1 }]); return 'fail'; }
   const when = data.exportedAt ? new Date(data.exportedAt).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : 'unknown date';
   const lines = [`${(data.log || []).length} workouts · ${(data.timers || []).length} timers · ${(data.body || []).length} weigh-ins`,
     ...(GYM ? [`Plan, programs, my workouts, body weight, steps and health logs`, 'Money and Life stay in Vyora'] : [
@@ -3516,9 +3607,20 @@ async function restoreFromText(text) {
     data.files ? `${Object.keys(data.files).length} photos` : 'No photos in this backup (photos already on this phone are kept)'];
   const v = await confirmBox(`Restore backup from ${when}?`, lines.join('\n') + '\n\nMerge keeps what is on this phone and adds what is missing. Replace wipes this phone first.', [
     { label: 'Merge with this phone', cls: 'primary', value: 'merge' }, { label: 'Replace everything', cls: 'danger', value: 'replace' }, { label: 'Cancel', cls: 'ghost', value: null }]);
-  if (!v) return;
-  if (v === 'replace' && !(await confirmBox('Replace everything?', 'All workouts, money and Life data on this phone will be replaced by the backup. This can\'t be undone.', [{ label: 'Yes, replace', cls: 'danger', value: 1 }, { label: 'Cancel', cls: 'ghost', value: 0 }]))) return;
-  if (data.money && (Money.isLocked() || Money.isSealed()) && !(await Money.ensureOpen())) { toast('Unlock Money to restore it'); return; }
+  if (!v) return 'cancel';
+  if (v === 'replace' && !(await confirmBox('Replace everything?', 'All workouts, money and Life data on this phone will be replaced by the backup. This can\'t be undone.', [{ label: 'Yes, replace', cls: 'danger', value: 1 }, { label: 'Cancel', cls: 'ghost', value: 0 }]))) return 'cancel';
+  if (data.money && (Money.isLocked() || Money.isSealed()) && !(await Money.ensureOpen())) { toast('Unlock Money to restore it'); return 'cancel'; }
+  // Snapshot of everything a restore can change, so a failed save puts this phone back exactly as it was.
+  const snap = clone({ timers, log, body, plan, customEx, program: Program.current, steps: STP.days, settings: S, workouts: Coach.mine, health: Health.data });
+  const rollback = () => {
+    timers = snap.timers; log = snap.log; body = snap.body; plan = snap.plan; customEx = snap.customEx;
+    Program.current = snap.program; if (snap.program) DB.set('program', snap.program); else DB.del('program');
+    Object.keys(STP.days).forEach(k => delete STP.days[k]); Object.assign(STP.days, snap.steps); DB.set('steps', STP.days);
+    Object.keys(S).forEach(k => delete S[k]); Object.assign(S, snap.settings);
+    try { Coach.mine = snap.workouts; } catch (e) { /* ignore */ }
+    try { Health.data = snap.health; } catch (e) { /* ignore */ }
+    [saveTimers(), saveLog(), saveBody(), savePlan(), DB.set('customEx', customEx), saveSettings()];
+  };
   const done = [], failed = [];
   const step = (name, fn) => { try { fn(); done.push(name); } catch (e) { failed.push(name); console.warn('restore', name, e); } };
   const byId = (a, b) => { const m = new Map(); (a || []).forEach(x => m.set(x.id, x)); (b || []).forEach(x => { if (!m.has(x.id)) m.set(x.id, x); }); return [...m.values()]; };
@@ -3551,9 +3653,15 @@ async function restoreFromText(text) {
     const missing = want.filter(p => !(p in data.files)).length; if (missing) failed.push(`${missing} photo file${missing === 1 ? '' : 's'} missing from the backup`);
   }
   const okWrites = [saveTimers(), saveLog(), saveBody(), savePlan(), DB.set('customEx', customEx), saveSettings()];
-  if (okWrites.some(x => x === false)) failed.push('saving to this phone (storage may be full)');
+  if (okWrites.some(x => x === false) || failed.includes('Workouts') || failed.includes('Settings')) {
+    // Couldn't save it all: undo, so the phone never ends up half-restored.
+    rollback(); applyTheme(); render();
+    await confirmBox('Restore undone', 'Your phone couldn\'t save the whole backup (storage may be full), so everything was put back as it was. Free some space and try again.', [{ label: 'OK', cls: 'primary', value: 1 }]);
+    return 'fail';
+  }
   applyTheme(); scheduleReminders(true); render();
   await confirmBox(failed.length ? 'Restored with some problems' : (v === 'replace' ? 'Backup restored' : 'Backup merged'), `Restored: ${done.join(', ') || 'nothing'}${failed.length ? `\nCould not restore: ${failed.join(', ')}` : ''}`, [{ label: 'OK', cls: 'primary', value: 1 }]);
+  return 'ok';
 }
 
 /* ---------- settings ---------- */
@@ -3564,11 +3672,11 @@ function viewSettings() {
     <div class="sect">Appearance</div>
     <div class="block">
       <div class="set-row" style="padding-bottom:10px"><span class="st"><div class="t">Theme</div></span></div>
-      <div style="padding:0 16px 12px"><div class="seg" style="background:var(--surface-2);margin:0">${[['glow', 'Glow'], ['light', 'Light'], ['dark', 'Dark'], ['system', 'Phone']].map(([k, n]) => `<button class="${(S.theme || 'light') === k ? 'on' : ''}" data-theme="${k}">${n}</button>`).join('')}</div></div>
+      <div style="padding:0 16px 12px"><div class="seg" style="background:var(--surface-2);margin:0">${[...(GYM ? [] : [['glow', 'Glow']]), ['light', 'Light'], ['dark', 'Dark'], ['system', 'Phone']].map(([k, n]) => `<button class="${(S.theme || 'light') === k ? 'on' : ''}" data-theme="${k}">${n}</button>`).join('')}</div></div>
       <div class="set-row" style="padding:6px 16px 10px;border-top:1px solid var(--line)"><span class="st"><div class="t">Motion</div><div class="s">${matchMedia('(prefers-reduced-motion: reduce)').matches ? 'Your phone asks for less motion, so animations are kept to a minimum.' : 'Reduce turns off sliding, zooming and moving figures.'}</div></span></div>
       <div style="padding:0 16px 12px"><div class="seg" style="background:var(--surface-2);margin:0">${[['system', 'Follow phone'], ['reduce', 'Reduce']].map(([k, n]) => `<button class="${(S.motion || 'system') === k ? 'on' : ''}" data-motion="${k}">${n}</button>`).join('')}</div></div>
-      <div class="set-row" style="padding:6px 16px 10px;border-top:1px solid var(--line)"><span class="st"><div class="t">Action colour</div><div class="s">Buttons and highlights across the app. Prism cobalt is the standard.</div></span></div>
-      <div class="swatches">${ACCENTS.map(([n, c]) => `<button data-acc="${c}" class="${c.toLowerCase() === S.accent.toLowerCase() ? 'on' : ''}" style="background:${c}" aria-label="${n}"></button>`).join('')}</div>
+      <div class="set-row" style="padding:6px 16px 10px;border-top:1px solid var(--line)"><span class="st"><div class="t">Action colour</div><div class="s">Buttons and highlights across the app. ${GYM ? 'RepRise blue' : 'Prism cobalt'} is the standard.</div></span></div>
+      <div class="swatches">${(GYM ? [['RepRise blue', '#16171B'], ...ACCENTS.slice(1)] : ACCENTS).map(([n, c]) => `<button data-acc="${c}" class="${c.toLowerCase() === S.accent.toLowerCase() ? 'on' : ''}" style="background:${GYM && c === '#16171B' ? '#1F5EFF' : c}" aria-label="${n}" aria-pressed="${c.toLowerCase() === S.accent.toLowerCase()}"></button>`).join('')}</div>
     </div>
     <div class="block">
 ${GYM ? '' : `<div class="set-row" style="padding-bottom:10px"><span class="st"><div class="t">Open the app on</div><div class="s">Where ${APP_NAME} starts each time</div></span></div>

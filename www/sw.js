@@ -1,4 +1,5 @@
-const CACHE = 'vyora-v25';
+// Bump on every release. The app's own files are network-first, so an update shows up even if this is forgotten.
+const CACHE = 'reprise-v2';
 const PHOTOS = 'vyora-photos-v1'; // Quote-card photos from Unsplash, kept for offline use
 const FILES = ['./', 'index.html', 'styles.css', 'prism.css', 'glow.css', 'gym.css', 'mode.js', 'gym.js', 'app.js', 'quotes.js', 'yoga.js', 'money.js', 'health.js', 'program.js', 'exdb.js', 'moves.js', 'vendor/ex3d/ex3d-map.js', 'vendor/ex3d/posters.webp', 'ex3d.js', 'vendor/ex3d/ex3d-index.json', 'bodymap.js', 'coach.js', 'life.js', 'capacitor.js', 'vendor/leaflet/leaflet.js', 'vendor/leaflet/leaflet.css', 'vendor/pdfjs/pdf.min.js', 'vendor/pdfjs/pdf.worker.min.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'brand/vyora-logo.png', 'brand/vyora-logo-dark.png', 'brand/vyora-mark.png', 'brand/reprise-mark.png', 'fonts/bebas.woff2', 'fonts/inter-400.woff2', 'fonts/inter-500.woff2', 'fonts/inter-600.woff2', 'fonts/inter-700.woff2', 'fonts/outfit-500.woff2', 'fonts/outfit-700.woff2', 'fonts/outfit-800.woff2'];
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting())));
@@ -22,6 +23,12 @@ self.addEventListener('fetch', e => {
       if (r && (r.ok || r.type === 'opaque')) { c.put(e.request, r.clone()); c.keys().then(ks => { if (ks.length > 60) c.delete(ks[0]); }); }
       return r;
     }));
+    return;
+  }
+  // App files: try the network first (so updates always arrive), keep a copy, and use the copy when offline.
+  if (u.origin === self.location.origin && e.request.method === 'GET') {
+    e.respondWith(fetch(e.request).then(r => { if (r && r.ok) { const cp = r.clone(); caches.open(CACHE).then(c => c.put(e.request, cp)); } return r; })
+      .catch(() => caches.match(e.request, { ignoreSearch: true }).then(r => r || caches.match('index.html'))));
     return;
   }
   e.respondWith(caches.match(e.request).then(r => r || fetch(e.request)));

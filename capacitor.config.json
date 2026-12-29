@@ -3,7 +3,7 @@
   "appName": "RepRise",
   "webDir": "www",
   "android": {
-    "backgroundColor": "#0B0B0C"
+    "backgroundColor": "#0A1020"
   },
   "plugins": {
     "SystemBars": {
