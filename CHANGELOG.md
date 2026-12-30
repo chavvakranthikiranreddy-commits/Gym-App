@@ -1,5 +1,12 @@
 # RepRise changelog
 
+## 1.3 · Rest screen layout + timed sled
+- "What you did" row: weight and reps are two equal columns, each with −, the number and +, always inside the card; labels sit over their numbers. Fits 360 px phones.
+- 3D demo is bigger during work and rest (about twice the old rest size) and scales with screen height; the enlarge button's icon is now visible in light mode.
+- Rest screen: "Swap" sits in the +15 s / Skip rest row, and "How hard?" is one row of four equal buttons, so the log card and effort row stay above the controls.
+- Sled Push and Sled Pull are timed (seconds), like Farmer Carry: HYROX plan sets are 4 × 30 s (about 25 m); the simulation uses 60 s. Any sled, carry, drag, wall sit, dead hang or hold you add yourself defaults to seconds.
+- If a missing sled is swapped for lunges or rows, those go back to reps.
+
 ## 1.2 · Warm-ups and cool-downs that fit the workout
 - Cool-down was the same four stretches for almost every workout (it only checked "legs or upper body"). Now it stretches the 5 muscles each workout worked hardest, counted from your sets; run days add calves, hamstrings and hip flexors. It picks from 40+ stretches, with 3D demos where available.
 - Warm-up now matches the workout too: pulse raiser, mobility for the muscles you'll use, and it ends by rehearsing the first lift with body weight (e.g. Bodyweight Squat before Squat).

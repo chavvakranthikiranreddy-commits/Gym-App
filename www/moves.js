@@ -246,6 +246,9 @@ const Moves = (() => {
     p: { sets: 4, reps: 5, rest: 90 }, x: { sets: 3, time: 40, rest: 60 }, h: { sets: 3, time: 40, rest: 20 }, s: { sets: 1, time: 30, rest: 5 },
   };
   const HEAVY = /^(squat|deadlift|bench press|overhead press|barbell row|front squat)$/i;
+  // Pushed, pulled, carried or held for a distance/time: logged in seconds, not reps (like HYROX stations).
+  const TIMED = /sled (push|pull|drag|row)|^sled$|prowler|carry|farmer|suitcase walk|yoke|\bdrag\b|wall sit|dead hang|\bhold\b/i;
+  const timedDef = () => ({ sets: 4, time: 30, rest: 90 });
   let LIB = null;
   function build() {
     if (LIB) return LIB;
@@ -253,6 +256,7 @@ const Moves = (() => {
     const addMove = (name, arch, eq, mus, type, cues, pattern) => {
       const a = ARCH[arch] ? arch : 'squat';
       const def = Object.assign({}, TYPE_DEF[type] || TYPE_DEF.c);
+      if (TIMED.test(name)) Object.assign(def, timedDef(), { reps: undefined });
       if (HEAVY.test(name)) { def.reps = 8; def.rest = 120; }
       if (/^(bodyweight squat|push-ups|glute bridge|crunches)$/i.test(name)) def.reps = 15;
       LIB.set(name.toLowerCase(), { name, arch: a, eq, muscles: mus.split(' ').filter(Boolean), type, cues: Array.isArray(cues) ? cues : String(cues).split('|'), pattern: pattern || '', def, per: ARCH[a].per || 1 });
@@ -290,7 +294,7 @@ const Moves = (() => {
         const type = cat === 'y' ? 's' : cat === 'p' || cat === 'c' ? 'h' : /plank|hold|wall sit|static/i.test(name) ? 't' : 'c';
         const mus = [...new Set([...prim, ...sec].map(x => XM[x]).filter(Boolean))];
         const arch = cat === 'y' ? (/hamstring|toe|fold/i.test(name) ? 'hamfold' : /quad/i.test(name) ? 'quadstretch' : /chest|shoulder/i.test(name) ? 'chestopen' : /side|lateral|oblique/i.test(name) ? 'sidebend' : /hip|groin|glute/i.test(name) ? 'hipflexor' : 'y_mountain') : hit ? hit[1] : 'squat';
-        const m = { name, arch: ARCH[arch] ? arch : 'squat', eq: XE[eq] || 'W', muscles: mus.length ? mus : ['full'], type, cues: steps.slice(0, 4).map(x => x.replace(/\s*This will be your starting position\.?/i, '').trim()).filter(Boolean), steps, pattern: '', def: Object.assign({}, TYPE_DEF[type]), per: 1, photo: id, lib: true };
+        const m = { name, arch: ARCH[arch] ? arch : 'squat', eq: XE[eq] || 'W', muscles: mus.length ? mus : ['full'], type, cues: steps.slice(0, 4).map(x => x.replace(/\s*This will be your starting position\.?/i, '').trim()).filter(Boolean), steps, pattern: '', def: TIMED.test(name) ? timedDef() : Object.assign({}, TYPE_DEF[type]), per: 1, photo: id, lib: true };
         m.per = ARCH[m.arch].per || 1;
         LIB.set(k, m);
       });
@@ -309,7 +313,7 @@ const Moves = (() => {
     const hit = ARCH_BY_NAME.find(([re]) => re.test(name || ''));
     const arch = hit ? hit[1] : 'squat';
     const eq = /barbell/i.test(name) ? 'B' : /dumbbell/i.test(name) ? 'D' : /cable/i.test(name) ? 'C' : /band/i.test(name) ? 'R' : 'W';
-    return { name: String(name || 'Exercise'), arch, eq, muscles: ['full'], type: ['plank', 'wallsit', 'sideplank'].includes(arch) ? 't' : 'c', cues: ['Move with control', 'Keep a neutral spine', 'Breathe out on the hard part'], pattern: '', def: Object.assign({}, TYPE_DEF.c), per: ARCH[arch].per || 1, custom: true };
+    return { name: String(name || 'Exercise'), arch, eq, muscles: ['full'], type: ['plank', 'wallsit', 'sideplank'].includes(arch) || TIMED.test(name || '') ? 't' : 'c', cues: ['Move with control', 'Keep a neutral spine', 'Breathe out on the hard part'], pattern: '', def: Object.assign({}, TYPE_DEF.c), per: ARCH[arch].per || 1, custom: true };
   }
   const isKnown = name => build().has(String(name || '').trim().toLowerCase());
   function all(withLib = true) { return [...new Map([...build().values()].filter(m => !m.yoga && (withLib || !m.lib)).map(m => [m.name, m])).values()]; }

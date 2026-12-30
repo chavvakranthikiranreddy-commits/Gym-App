@@ -177,14 +177,21 @@
 /* Live workout: a small 3D tile you can enlarge, big rest numbers, bigger steppers */
 .x3dzoom { display: none; }
 :root[data-gym="1"] .x3dzoom { display: grid; place-items: center; position: absolute; top: 10px; right: 10px; z-index: 3; width: 44px; height: 44px; border-radius: 22px;
-  border: 1px solid var(--card-line); background: var(--nav); color: #FFFFFF; cursor: pointer; }
+  border: 0; background: rgba(14, 21, 37, .72); color: #FFFFFF; cursor: pointer; }
 :root[data-gym="1"] .x3dzoom svg { width: 18px; height: 18px; }
-:root[data-gym="1"] .cstage .x3d-stage { height: 180px; transition: height .25s ease; }
-:root[data-gym="1"] .cstage.z .x3d-stage { height: min(46vh, 380px); }
-:root[data-gym="1"] .cstage.rest .x3d-stage { height: 130px; }
+:root[data-gym="1"] .cstage .x3d-stage { height: clamp(220px, 32vh, 300px); transition: height .25s ease; }
+:root[data-gym="1"] .cstage.z .x3d-stage { height: min(52vh, 440px); }
+:root[data-gym="1"] .cstage.rest .x3d-stage { height: clamp(190px, 27vh, 260px); }
 :root[data-gym="1"] .cstage.rest ~ .cinfo .cbig { font-size: clamp(88px, 27vw, 132px); line-height: 1; font-weight: 600; }
-:root[data-gym="1"] .clog .stpc button { width: 56px; height: 56px; font-size: 26px; border-radius: 28px; }
-:root[data-gym="1"] .clog .stpc b { font: 600 26px var(--display); min-width: 74px; }
+/* What you did: two equal columns (weight | reps), each [−  value  +], always inside the card */
+:root[data-gym="1"] .clog { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 14px; width: 100%; max-width: 420px; box-sizing: border-box; padding: 12px 12px 14px; border-radius: 20px; }
+:root[data-gym="1"] .clog > span { grid-column: 1 / -1; margin: 0; }
+:root[data-gym="1"] .clog .stp { display: flex; flex-direction: column; align-items: stretch; gap: 6px; min-width: 0; }
+:root[data-gym="1"] .clog .stp:only-of-type { grid-column: 1 / -1; max-width: 240px; justify-self: center; width: 100%; }
+:root[data-gym="1"] .clog .stp > span { text-align: center; font-size: 13px; font-weight: 600; color: var(--muted); }
+:root[data-gym="1"] .clog .stpc { display: grid; grid-template-columns: 46px minmax(0, 1fr) 46px; align-items: center; gap: 4px; }
+:root[data-gym="1"] .clog .stpc button { width: 46px; height: 46px; font-size: 24px; border-radius: 23px; padding: 0; }
+:root[data-gym="1"] .clog .stpc b { min-width: 0; font: 600 26px var(--display); text-align: center; font-variant-numeric: tabular-nums; white-space: nowrap; }
 @media (prefers-reduced-motion: reduce) { :root[data-gym="1"] .cstage .x3d-stage { transition: none; } }
 
 /* RepRise logo in About and on the lock screen */
@@ -316,3 +323,18 @@
 :root[data-gym="1"] .gday { min-height: 64px; padding: 6px 0; }
 :root.rm[data-gym="1"] .cstage .x3d-stage, :root.rm .rhgo, :root.rm .rhgps { transition: none; }
 .gonbmark { filter: brightness(0) invert(1); }
+
+/* Shorter phones: the demo and rest timer give up height so the log card and "How hard?" stay above the controls */
+@media (max-height: 900px) {
+  :root[data-gym="1"] .cstage .x3d-stage { height: clamp(170px, 26vh, 230px); }
+  :root[data-gym="1"] .cstage.rest .x3d-stage { height: clamp(150px, 21vh, 200px); }
+  :root[data-gym="1"] .cstage.rest ~ .cinfo .cbig { font-size: calc(clamp(64px, 19vw, 96px) / var(--tz, 1)); }
+  :root[data-gym="1"] .clog { margin-top: 10px; padding: 10px 10px 12px; }
+}
+/* "How hard?" fits on one row: four equal buttons under a small label */
+:root[data-gym="1"] .effort { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; width: 100%; max-width: 420px; margin: 10px auto 0; align-items: center; }
+:root[data-gym="1"] .effort > span { grid-column: 1 / -1; text-align: center; font-size: 13px; font-weight: 600; color: var(--muted); }
+:root[data-gym="1"] .effort button { min-height: 44px; padding: 0 4px; border-radius: 22px; font-size: 15px; white-space: nowrap; }
+:root[data-gym="1"] .effort button.on { background: var(--g-brand); color: var(--g-on-brand); }
+:root[data-gym="1"] .cbtns .cswapb { display: inline-flex; align-items: center; gap: 6px; color: var(--g-brand-text); }
+:root[data-gym="1"] .cbtns .cswapb svg { width: 16px; height: 16px; }

@@ -213,7 +213,7 @@ const Rep = (() => {
       if (!eq) return;
       const sw = SWAPS.find(([need, re]) => !eq.has(need) && re.test(it.name || '')); if (!sw) return;
       const to = sw[2].find(known); if (!to) return;
-      changes.push(`${it.name} → ${to} (${sw[4]})`); it.name = to; if (sw[3].reps && !it.time) it.reps = sw[3].reps;
+      changes.push(`${it.name} → ${to} (${sw[4]})`); it.name = to; if (sw[3].reps) { it.reps = sw[3].reps; it.time = null; }
     };
     out.blocks.forEach(b => {
       if (light) {

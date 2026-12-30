@@ -25,26 +25,26 @@ const Coach = (() => {
   const T = (id, group, name, level, desc, blocks, warm = true, cool = true) => ({ id, group, name, level, desc, blocks, warm, cool, tpl: true });
   function templates() {
     // 8.2: Kiran's HYROX 5-day plan (3 lifting days, 2 run + conditioning days with core and lower-back work).
-    // Sled moves: reps = 12.5 m lengths. Runs and carries are timed. Weights to start: see the plan doc.
+    // Sled push/pull, carries and runs are timed (seconds), like the real stations. 30 s of sled ≈ 25 m. Weights to start: see the plan doc.
     const HX = 'HYROX · 5-day plan';
     const core1 = circuit('circuit', 3, 60, 15, [['Dead Bug', 10], ['Bird Dog', 16], ['Side Plank', '30s'], ['Glute Bridge', 15], ['Superman', 12]]);
     const core2 = circuit('circuit', 2, 60, 15, [['Pallof Press', 10], ['Suitcase Carry', '40s'], ['Superman', 10], ['Side Plank', '30s'], ['Bird Dog', 16]]);
     const hx = [
-      T('hx-a', HX, 'HYROX A · Lower strength', 'Mon', 'Heavy legs and a heavy sled. Stop each set with 2–3 good reps left. Sled reps = 12.5 m lengths.', [
+      T('hx-a', HX, 'HYROX A · Lower strength', 'Mon', 'Heavy legs and a heavy sled. Stop each set with 2–3 good reps left. Sled sets are timed: push steadily for the whole 30 s (about 25 m).', [
         single('Squat', { sets: 4, reps: 5, rest: 180 }), single('Romanian Deadlift', { sets: 3, reps: 8, rest: 90 }), single('Bulgarian Split Squat', { sets: 3, reps: 8, rest: 90 }),
-        single('Sled Push', { sets: 4, reps: 1, rest: 120 }), circuit('superset', 3, 45, 10, [['Dead Bug', 10], ['Side Plank', '30s']])]),
+        single('Sled Push', { sets: 4, time: 30, rest: 120 }), circuit('superset', 3, 45, 10, [['Dead Bug', 10], ['Side Plank', '30s']])]),
       T('hx-r1', HX, 'HYROX Run 1 · Easy run + core', 'Tue', 'Easy run you can talk through (weeks 1–2: run 4 min, walk 1 min), 4 strides, then 12 minutes for a weak core and lower back.', [
         single('Easy Run', { sets: 1, time: 2400, rest: 60 }), single('Run Strides', { sets: 4, time: 20, rest: 40 }), core1], false, true),
-      T('hx-b', HX, 'HYROX B · Upper + pulls', 'Wed', 'Weighted pull-ups and dips: start with body weight and add a plate once 3 clean sets are easy. Sled reps = 12.5 m lengths.', [
+      T('hx-b', HX, 'HYROX B · Upper + pulls', 'Wed', 'Weighted pull-ups and dips: start with body weight and add a plate once 3 clean sets are easy. Sled sets are timed: pull hand over hand for 30 s (about 25 m).', [
         single('Bench Press', { sets: 4, reps: 6, rest: 120 }), single('Weighted Pull Ups', { sets: 4, reps: 6, rest: 120 }), single('Weighted Dips', { sets: 3, reps: 8, rest: 120 }),
-        single('Single-Arm Dumbbell Row', { sets: 3, reps: 10, rest: 60 }), single('Sled Pull', { sets: 4, reps: 1, rest: 120 }),
+        single('Single-Arm Dumbbell Row', { sets: 3, reps: 10, rest: 60 }), single('Sled Pull', { sets: 4, time: 30, rest: 120 }),
         single('Farmer Carry', { sets: 4, time: 40, rest: 90 }), single('Straight-Arm Pulldown', { sets: 3, reps: 15, rest: 45 })]),
       T('hx-c', HX, 'HYROX C · Stations', 'Thu', 'Jumps first while fresh, then the race stations: lunges (20 kg), wall balls (6 kg), burpee broad jumps, sled.', [
         single('Broad Jump', { sets: 4, reps: 4, rest: 90 }), single('Sandbag Walking Lunge', { sets: 4, reps: 20, rest: 90 }), single('Wall Ball', { sets: 5, reps: 15, rest: 60 }),
-        single('Burpee Broad Jump', { sets: 4, reps: 6, rest: 90 }), single('Sled Push', { sets: 4, reps: 1, rest: 90 }), single('Kettlebell Swing', { sets: 3, reps: 15, rest: 60 })]),
+        single('Burpee Broad Jump', { sets: 4, reps: 6, rest: 90 }), single('Sled Push', { sets: 4, time: 30, rest: 90 }), single('Kettlebell Swing', { sets: 3, reps: 15, rest: 60 })]),
       T('hx-r2', HX, 'HYROX Run 2 · Compromised run + core', 'Sat', 'Run straight off each station so your legs learn to run tired. Weeks 1–4: 500 m runs; then 800 m; then 1 km. Finish with core.', [
         single('Easy Run', { sets: 1, time: 600, rest: 60 }),
-        circuit('circuit', 1, 0, 120, [['Run 500 m', '180s'], ['Sled Push', 2], ['Run 500 m', '180s'], ['Wall Ball', 20], ['Run 500 m', '180s'], ['Sandbag Walking Lunge', 20], ['Run 500 m', '180s'], ['Farmer Carry', '60s']]),
+        circuit('circuit', 1, 0, 120, [['Run 500 m', '180s'], ['Sled Push', '60s'], ['Run 500 m', '180s'], ['Wall Ball', 20], ['Run 500 m', '180s'], ['Sandbag Walking Lunge', 20], ['Run 500 m', '180s'], ['Farmer Carry', '60s']]),
         core2, single('Easy Run', { sets: 1, time: 600, rest: 0 })], false, true),
     ];
     return [...hx,
@@ -797,9 +797,9 @@ const Coach = (() => {
           <div class="cbig" id="cbig"></div>
           <div class="csub" id="csub"></div>
           ${sg ? `<div class="csug">${esc(sg.text)}${sg.tip ? ` · <b>${esc(sg.tip)}</b>` : ''}</div>` : ''}
-          ${showName && (s.k !== 'rest' || !s.quick) && (it && it.backup || ['M', 'C', 'B'].includes(Moves.get(showName).eq)) ? `<button class="linkbtn cbusy" data-a="busy">${ic('swap')}${it && it.backup ? `Machine busy? Use ${esc(it.backup)}` : 'Machine busy? Swap it'}</button>` : ''}
+          ${showName && (s.k !== 'rest' || (!s.quick && window.APP_MODE !== 'gym')) && (s.k !== 'rest' || window.APP_MODE !== 'gym') && (it && it.backup || ['M', 'C', 'B'].includes(Moves.get(showName).eq)) ? `<button class="linkbtn cbusy" data-a="busy">${ic('swap')}${it && it.backup ? `Machine busy? Use ${esc(it.backup)}` : 'Machine busy? Swap it'}</button>` : ''}
           ${isWork && s.ref ? `<button class="painbtn ${pain.has(s.name) ? 'on' : ''}" data-a="hurt">⚠️ ${pain.has(s.name) ? 'Marked as painful' : 'This hurts'}</button>` : ''}
-          ${s.k === 'rest' && !s.quick ? `<div class="cbtns"><button class="btn sm" data-a="plus">+15 s</button><button class="btn sm" data-a="skip">Skip rest</button></div>` : ''}
+          ${s.k === 'rest' && !s.quick ? `<div class="cbtns"><button class="btn sm" data-a="plus">+15 s</button><button class="btn sm" data-a="skip">Skip rest</button>${window.APP_MODE === 'gym' && showName && (it && it.backup || ['M', 'C', 'B'].includes(Moves.get(showName).eq)) ? `<button class="btn sm cswapb" data-a="busy" aria-label="${it && it.backup ? `Machine busy? Use ${esc(it.backup)}` : 'Machine busy? Swap it'}">${ic('swap')}Swap</button>` : ''}</div>` : ''}
           ${isWork && s.ref ? `<button class="btn primary big csetdone" data-a="done">${ic('check')}Complete set</button><button class="linkbtn cskip" data-a="skipset">Skip this set</button>` : ''}
           ${prevLog && logIt ? `<div class="clog" data-ref="${lastRef.bi}:${lastRef.ii}:${lastRef.r}"><span>${esc(logIt.name)} · set ${lastRef.r + 1}: what you did</span>${prevLog.t != null ? stepper('lt', 'sec', prevLog.t, '', 5, 0, 900) : stepper('lw', wUnit(), wOut(prevLog.w || 0), '', S.unit === 'lb' ? 5 : 2.5, 0, 500) + stepper('lr', 'reps', prevLog.r, '', 1, 0, 100)}</div>
             <div class="effort" role="group" aria-label="How hard was that set?"><span>How hard?</span>${[[3, 'Easy'], [2, 'Good'], [1, 'Hard'], [0, 'All-out']].map(([v, n]) => `<button data-eff="${v}" class="${prevLog.e === v ? 'on' : ''}">${n}</button>`).join('')}</div>` : ''}

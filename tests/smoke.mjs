@@ -170,6 +170,18 @@ try {
     ok(r.again === r.coolA, 'the same workout keeps the same cool-down');
     await ctx.close();
   }
+
+  // 8. Sled, carries and holds are timed
+  {
+    const { ctx, page } = await app();
+    const r = await page.evaluate(() => {
+      const it = n => { for (const id of ['hx-a', 'hx-b', 'hx-c']) for (const b of Coach.byId(id).blocks) for (const i of b.items) if (i.name === n) return i; };
+      return { push: it('Sled Push'), pull: it('Sled Pull'), def: Moves.get('Sled Push').def, carry: Moves.get('Farmer Carry').def, squat: Moves.get('Squat').def };
+    });
+    ok(r.push && r.push.time > 0 && !r.push.reps && r.pull && r.pull.time > 0 && !r.pull.reps, 'plan sled sets are in seconds');
+    ok(r.def.time > 0 && r.carry.time > 0 && r.squat.reps > 0, 'sled and carries default to seconds, lifts to reps');
+    await ctx.close();
+  }
 } finally {
   await browser.close(); server.close();
 }
